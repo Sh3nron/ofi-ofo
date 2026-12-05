@@ -4,29 +4,32 @@
   "private": true,
   "type": "module",
   "description": "OFI OFO (one foot in, one foot out): a self-hosted MCP gateway for the devices and services on your own network.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/Sh3nron/ofi-ofo.git"
   },
+  "homepage": "https://github.com/Sh3nron/ofi-ofo#readme",
+  "bugs": "https://github.com/Sh3nron/ofi-ofo/issues",
   "bin": {
     "ofi-ofo": "./bin/ofi-ofo.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": "^22.18.0 || ^24.0.0 || ^26.0.0"
   },
   "scripts": {
     "start": "node src/main.ts",
     "dev": "node --watch src/main.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --config vitest.config.ts"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "check:syntax": "node --check bin/ofi-ofo.mjs && node --check src/web/app.js && bash -c 'for script in install/*.sh; do bash -n \"$script\" || exit 1; done'",
+    "check": "npm run check:syntax && npm run typecheck && npm test"
   },
   "dependencies": {
-    "@opentunnel/client": "^0.7.0",
-    "effect": "^4.0.0"
+    "@opentunnel/client": "^0.7.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.3",
+    "@types/node": "^22.20.7",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   }

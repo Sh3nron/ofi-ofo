@@ -5,7 +5,7 @@ Status: pre-release. One foot in, one foot out.
 OFI OFO is a small, self-hosted program that turns the network around you
 into MCP tools: a spare phone over ADB, Home Assistant, a printer, a router,
 a NAS. It runs on a mini-PC, a NAS, a Proxmox LXC or a Docker host, and
-publishes only its MCP endpoint through OpenTunnel. A cloud agent gets one
+can publish its MCP and REST endpoints through OpenTunnel. A cloud agent gets one
 foot in your network and one foot out.
 
 One install gives the user:
@@ -13,9 +13,8 @@ One install gives the user:
 - a **web dashboard** on the LAN for pairing devices, creating agent keys,
   roles and tool permissions, and reading the audit log;
 - an **MCP server** at `/mcp` exposing typed tools;
-- an **OpenTunnel** connection that publishes only the MCP listener at a
-  stable HTTPS hostname, so a NAT, CGNAT or restrictive firewall never
-  matters and no inbound port is opened;
+- an optional **OpenTunnel** connection that publishes the gateway API at a
+  stable HTTPS hostname without inbound port forwarding;
 - an **`/v1` REST API** with per-agent keys, for Claude Code, Codex or a
   script running on the same machine.
 
@@ -67,23 +66,8 @@ needs a key.
 - **SSRF guard:** `http_request` blocks cloud metadata endpoints and non-HTTP
   schemes; private LAN addresses are the point of the tool.
 
-## Files
-
-| Area | Files | Owner |
-| --- | --- | --- |
-| Contract and types | `src/protocol.ts`, `src/types.ts` | spine |
-| Store, crypto, auth, policy, audit | `src/store.ts`, `crypto.ts`, `auth.ts`, `policy.ts`, `audit.ts` | spine |
-| HTTP spine | `src/app.ts`, `src/main.ts`, `src/http/http.ts`, `http/server.ts`, `http/static.ts` | spine |
-| Setup, login, keys | `src/http/routes/{setup,auth,keys}.ts` | auth agent |
-| Devices | `src/devices.ts`, `src/http/routes/devices.ts` | devices agent |
-| MCP | `src/mcp/server.ts`, `src/http/routes/mcp.ts` | MCP agent |
-| Tunnel | `src/tunnel.ts`, `src/http/routes/tunnel.ts` | tunnel agent |
-| System/network/HTTP tools | `src/tools/{system,network,http}.ts` | tools agent |
-| ADB tools | `src/tools/adb.ts` | ADB agent |
-| Home Assistant tools | `src/tools/homeassistant.ts` | HA agent |
-| Dashboard | `src/web/{index.html,app.css,app.js}` | UI agent |
-| Admin + `/v1` | `src/http/routes/{admin,v1}.ts` | API agent |
-| Installers, Docker, docs | `install/*`, `Dockerfile`, `docker-compose.yml`, `README.md`, `docs/operations.md` | install agent |
+See the [contributor guide](../CONTRIBUTING.md#find-the-right-entry-point)
+for the repository layout.
 
 ## HTTP contract
 

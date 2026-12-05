@@ -9,7 +9,7 @@
 
 FROM node:26-alpine
 
-RUN apk add --no-cache android-tools ca-certificates tini \
+RUN apk add --no-cache android-tools-adb ca-certificates tini \
   && addgroup -g 10001 ofi \
   && adduser -D -u 10001 -G ofi -h /data ofi \
   && mkdir -p /data \
@@ -25,7 +25,6 @@ RUN npm ci --omit=dev --no-audit --no-fund
 # Runtime sources only.
 COPY src ./src
 COPY bin ./bin
-COPY .env.example ./
 
 # HOME=/data keeps adb's keys (~/.android) and the OpenTunnel identity on the
 # data volume instead of the container's ephemeral filesystem.
@@ -42,8 +41,6 @@ ENV OFIOFO_DATA_DIR=/data \
   HOME=/data
 
 USER ofi
-
-WORKDIR /app
 
 EXPOSE 7420
 

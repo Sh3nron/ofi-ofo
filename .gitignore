@@ -1,9 +1,12 @@
 node_modules/
 .env
+.env.*
+!.env.example
 *.log
 coverage/
 dist/
 gateway.json
+gateway.json.*.tmp
 audit.jsonl
 .ofi-ofo/
 .DS_Store

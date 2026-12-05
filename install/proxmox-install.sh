@@ -112,21 +112,9 @@ msg_ok "adb: $(adb version | head -n 1)"
 
 # ── Node.js 26 (tarball fallback is the official nodejs.org build) ───────────
 
-node_major_version() {
-  local version=""
-  version="$(node -v 2>/dev/null || true)"
-  version="${version#v}"
-  printf '%s' "${version%%.*}"
-}
-
 node_is_supported() {
-  command -v node >/dev/null 2>&1 || return 1
-  local major=""
-  major="$(node_major_version)"
-  if ! [[ "$major" =~ ^[0-9]+$ ]]; then
-    return 1
-  fi
-  ((major >= 22))
+  command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 || return 1
+  node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit((major === 22 && minor >= 18) || major === 24 || major === 26 ? 0 : 1)'
 }
 
 install_node_via_nodesource() {
@@ -190,7 +178,7 @@ install_node_from_tarball() {
 }
 
 if node_is_supported; then
-  msg_ok "Node.js $(node -v) already present (>= 22); skipping Node install."
+  msg_ok "Node.js $(node -v) already present; skipping Node install."
 else
   msg_info "Installing Node.js 26 via NodeSource..."
   if install_node_via_nodesource; then
@@ -202,7 +190,7 @@ else
 fi
 
 if ! node_is_supported; then
-  die "A Node.js >= 22 is required but none could be installed (found: $(node -v 2>/dev/null || echo none))."
+  die "Node.js 22.18+, 24.x or 26.x with npm is required (found: $(node -v 2>/dev/null || echo none))."
 fi
 msg_ok "node $(node -v), npm $(npm -v)"
 
@@ -233,6 +221,9 @@ if [[ -z "$SRC_DIR" || ! -f "${SRC_DIR}/src/main.ts" ]]; then
   die "Downloaded archive does not look like ofi-ofo (src/main.ts missing). Refusing to continue."
 fi
 
+msg_info "Installing gateway dependencies in the staged checkout..."
+npm ci --omit=dev --prefix "$SRC_DIR"
+
 BACKUP_DIR=""
 if [[ -e "$INSTALL_DIR" ]]; then
   BACKUP_DIR="/opt/ofi-ofo.backup.$(date +%Y%m%d%H%M%S)"
@@ -242,18 +233,13 @@ fi
 mv "$SRC_DIR" "$INSTALL_DIR"
 msg_ok "Source installed at ${INSTALL_DIR}."
 
-# ── Dependencies (Node runs the .ts sources directly; no build step) ─────────
-
-msg_info "Installing gateway dependencies (npm install --omit=dev)..."
-npm ci --omit=dev --prefix "${INSTALL_DIR}"
-msg_ok "Dependencies installed."
-
 # ── Environment file and systemd unit ────────────────────────────────────────
 
-msg_info "Writing ${ENV_FILE} and the systemd unit..."
-(
-  umask 077
-  cat >"$ENV_FILE" <<'EOF'
+if [[ ! -e "$ENV_FILE" ]]; then
+  msg_info "Creating ${ENV_FILE}..."
+  (
+    umask 077
+    cat >"$ENV_FILE" <<'EOF'
 # OFI OFO — written by install/proxmox-install.sh. Edit with care:
 # bind/port/tunnel changes stored here are read when the state file is first
 # created; later changes are made in the dashboard (some need a restart).
@@ -271,9 +257,11 @@ XDG_DATA_HOME=/var/lib/ofi-ofo/xdg/data
 XDG_STATE_HOME=/var/lib/ofi-ofo/xdg/state
 OFIOFO_LOG_LEVEL=info
 EOF
-)
+  )
+fi
 chmod 0600 "$ENV_FILE"
 
+msg_info "Writing the systemd unit..."
 cat >"$UNIT_FILE" <<'EOF'
 [Unit]
 Description=OFI OFO

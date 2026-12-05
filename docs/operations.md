@@ -1,4 +1,4 @@
-# OFI OFO
+# Operating OFI OFO
 
 The Local Gateway is a small program you run on your own network — a spare
 mini-PC, a NAS, a Proxmox LXC, a Docker host — that turns the devices around
@@ -10,7 +10,7 @@ One install gives you:
 - a **web dashboard** on your LAN (`http://<host>:7420`) for pairing devices,
   creating agent keys, and reading the audit log;
 - an **MCP server** at `/mcp` exposing the tools below;
-- an **OpenTunnel** connection that publishes only the MCP endpoint at a
+- an optional **OpenTunnel** connection that publishes MCP and REST at a
   stable HTTPS hostname, so Alia (running in the cloud) can reach your LAN
   tools from anywhere — through NAT, CGNAT or a firewall, with no inbound
   ports opened and no port forwarding;
@@ -42,7 +42,7 @@ Alia Worker ──HTTPS──┐
 
 - The gateway listens on **two** ports. Port **7420** serves the dashboard
   and everything else on your LAN. Port **7421** is loopback-only and serves
-  just `/mcp` and `/v1`; OpenTunnel routes the public HTTPS hostname to it.
+  `/mcp`, `/v1` and `/api/health`; OpenTunnel routes the public HTTPS hostname to it.
 - **The dashboard is never published.** The loopback listener serves only
   key-authenticated `/mcp` and `/v1`, plus the unauthenticated health check.
   Dashboard pages, setup, login and admin APIs simply do not exist there.
@@ -59,12 +59,9 @@ Alia Worker ──HTTPS──┐
 
 ## Installing
 
-> **Private pre-release.** The repository is private for now, so the
-> raw-GitHub one-liners below return 404 until it is published. Until then:
-> clone the repo and run `docker compose up -d --build` on a Docker host, or
-> create the LXC yourself, push a checkout into it and run
-> `bash install/proxmox-install.sh` from `/opt/ofi-ofo` inside the container.
-> The one-liners apply once the repository is public.
+The one-line installers fetch public GitHub archives. If you only have
+authenticated access to the source, clone the repo and use Docker Compose
+or the direct source commands below.
 
 ### Option A — Proxmox VE (one-liner on the node shell)
 
@@ -140,20 +137,19 @@ the Proxmox in-container installer works standalone:
 curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox-install.sh | bash
 ```
 
-Or run the gateway directly from a checkout (needs Node ≥ 22; the installers
-use Node 26):
+Or run the gateway directly from a checkout using Node 22.18+ in the 22.x
+line, 24.x, or 26.x (the installers default to Node 26):
 
 ```bash
 git clone https://github.com/Sh3nron/ofi-ofo.git
 cd ofi-ofo
-npm install --omit=dev
+npm ci --omit=dev
 OFIOFO_TUNNEL=1 node src/main.ts serve
 ```
 
-There is no build step: Node runs the TypeScript sources directly. For a
-hand-run instance, copy `.env.example` as a basis for
-environment variables. Keep the repository layout intact (the gateway
-imports `src/protocol.ts` by relative path).
+There is no build step: Node runs the TypeScript sources directly. To use
+an environment file, copy `.env.example` to `.env`, edit it, and start
+with `node --env-file=.env src/main.ts serve`.
 
 ### Where things live
 
@@ -167,7 +163,7 @@ imports `src/protocol.ts` by relative path).
 
 ## First run
 
-Whichever install you used, the installer finishes by printing:
+The installers finish by printing:
 
 - the **dashboard URL**: `http://<host>:7420`;
 - a **one-time setup token** for claiming the dashboard.
@@ -294,8 +290,8 @@ the scope of the key pasted into its custom-server header, plus Alia's own
 per-bot approval rules on top.
 
 Key tokens are `ofo_<keyId>.<secret>`, shown once at creation, stored as
-scrypt hashes, and revocable at any time in the dashboard or with
-`key revoke <keyId>` on the CLI (see the developer README). Changing an
+scrypt hashes, and revocable in the dashboard or with
+`key revoke <keyId>` while the service is stopped. Changing an
 admin password signs out other sessions.
 
 ## Security notes
@@ -323,7 +319,7 @@ admin password signs out other sessions.
 - **Hardening where the platform allows it:** the systemd unit runs as the
   unprivileged `ofi` user with `NoNewPrivileges`, `ProtectSystem=strict`,
   `ProtectHome`, `PrivateTmp` and `UMask=0077`; the Docker image runs as
-  uid 1000 under `tini`.
+  UID 10001 under `tini`.
 - **Updates:** keep the gateway current — it accumulates keys to your LAN
   devices by design. Re-running an installer updates code without touching
   data (below).
@@ -349,12 +345,10 @@ Open the dashboard's tunnel section (or `journalctl -u ofi-ofo` /
   start. The gateway needs outbound HTTPS (and DNS) to reach OpenTunnel;
   fix the host's network first.
 - **Route conflict** — another gateway is already using the same tunnel
-  route name. Give this gateway a unique route (dashboard settings or
-  `OFIOFO_TUNNEL_ROUTE`) and restart the service; changing the route
-  requires a restart.
-- **Tunnel disabled** — re-enable it in the dashboard or set
-  `OFIOFO_TUNNEL=1` and restart. The **Restart tunnel** action in the
-  dashboard reconnects without restarting the whole gateway.
+   route name. Give this gateway a unique route in dashboard settings and
+   restart the tunnel.
+- **Tunnel disabled** — re-enable it in the dashboard. The **Restart tunnel**
+  action reconnects without restarting the whole gateway.
 
 While the tunnel is offline the dashboard and LAN `/v1` API keep working;
 only cloud (Alia) access is affected.
@@ -423,9 +417,23 @@ docker exec ofi-ofo node src/main.ts doctor
 node src/main.ts doctor
 ```
 
-`doctor` checks the Node version, data directory, dashboard/tunnel ports,
-`adb`, and whether setup/admin/keys are in place. `status` prints the same
-configuration summary without the port probes.
+`doctor` reports Node and ADB availability, the data directory, setup and
+Home Assistant status, and whether the dashboard and tunnel ports are free.
+Ports in use are expected when the gateway is running. `status` prints the
+saved settings and the number of keys and devices without probing ports.
+
+The CLI is also available as `./bin/ofi-ofo.mjs` in a checkout:
+
+| Command | Purpose |
+| --- | --- |
+| `serve [--port <port>] [--bind <address>]` | Start the gateway. This is the default command; supplied bind and port flags are saved. |
+| `status` / `doctor` | Inspect state or run diagnostics. |
+| `setup-token` | Retrieve the initial token before the dashboard is claimed. |
+| `key create <name> [--role operator\|viewer] [--tools a,b,c]` | Create an agent key and print its token once. |
+| `key list` / `key revoke <keyId>` | List or revoke agent keys. |
+
+Prefer the dashboard for key management while the gateway is running. The
+CLI key commands edit the state file offline; stop the gateway before using them.
 
 ## Updating and uninstalling
 
@@ -460,7 +468,7 @@ docker compose up -d --build
 
 ```bash
 git pull
-cd ofi-ofo && npm install --omit=dev
+npm ci --omit=dev
 # then restart the process (systemctl restart ofi-ofo, or your supervisor)
 ```
 
@@ -500,8 +508,9 @@ procedure if you no longer need it.
 
 ## Environment variables
 
-The installers set these for you; hand-run installs may override any of
-them. Full detail is in `README.md`.
+Most settings below seed `gateway.json` when it is first created. An existing
+state file takes precedence; change saved settings in the dashboard. The data
+directory is selected on each launch.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -512,4 +521,7 @@ them. Full detail is in `README.md`.
 | `OFIOFO_TUNNEL_PORT` | `7421` | Loopback tunnel listener port |
 | `OFIOFO_TUNNEL_ROUTE` | `ofi-ofo` | Stable route name in the public hostname |
 | `OFIOFO_PUBLIC_URL` | empty | Manual public URL when OpenTunnel is off (your own reverse proxy) |
-| `OFIOFO_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `OFIOFO_LOG_LEVEL` | `info` | Set `debug` for verbose logging |
+
+The Docker and Proxmox installers enable OpenTunnel for fresh installs.
+To keep a fresh Compose deployment local, use `OFIOFO_TUNNEL=0 docker compose up -d --build`.

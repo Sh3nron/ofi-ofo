@@ -1,309 +1,102 @@
-# OFI OFO
+<p align="center">
+  <img src="src/web/favicon.svg" alt="" width="80" height="80">
+</p>
 
-**One foot in, one foot out.**
+<h1 align="center">OFI OFO</h1>
 
-A small, self-hosted gateway that turns the devices on your own network into
-MCP tools: an Android phone over ADB, Home Assistant, a printer or router
-behind HTTP, Wake-on-LAN, and plain network probes. It runs on a spare
-mini-PC, a NAS, a Proxmox LXC or a Docker host, and publishes only its MCP
-endpoint through [OpenTunnel](https://opentunnel.xyz) — no inbound ports, no
-port forwarding, no public dashboard.
+<p align="center">
+  <strong>One foot in, one foot out.</strong><br>
+  A self-hosted MCP gateway for the devices on your network.
+</p>
 
-A cloud agent gets one foot in your network and one foot out in the cloud.
+<p align="center">
+  <a href="https://github.com/Sh3nron/ofi-ofo/actions/workflows/ci.yml"><img src="https://github.com/Sh3nron/ofi-ofo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/operations.md">Operator guide</a> ·
+  <a href="docs/design.md">Architecture &amp; API</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-```
-LAN browser ──► :7420  dashboard + /api + /mcp + /v1      (admin session or key)
-                      ├── ADB, Home Assistant, HTTP, network tools
-                      └── audit log
-                      ▲
-Cloud agent ──HTTPS──┐
-                     │  OpenTunnel (blind TLS; TLS ends inside the gateway)
-                     └── :7421 loopback /mcp + /v1        (key only)
-```
+Run OFI OFO on a spare mini-PC, a NAS, or a Proxmox container. Pair devices in the dashboard, give each agent a scoped key, and connect over standard [MCP](https://modelcontextprotocol.io/) or REST. An optional [OpenTunnel](https://opentunnel.xyz) connection lets cloud clients reach the gateway without inbound port forwarding.
 
-Alia is the primary client, but the endpoint is standard MCP: Claude Code,
-Codex, Cursor or a local script can use the same `/mcp` or `/v1` API.
+> **Pre-release.** OFI OFO is in early development. Install from a checkout you can access; the one-line installers in the operator guide require public access to the repository.
 
-> **Status:** private pre-release. The repository stays private while the
-> product is being built out. The public one-liners in `install/` only work
-> once the repository is public; see [Installing](#installing) for the
-> private-repository path.
+## What you can connect
 
-## What it is
+| Device or service | What an agent can do |
+| --- | --- |
+| **Android** via ADB | Check battery and device status, list apps, launch allowed apps, and send input. |
+| **Home Assistant** | Read entity states and history, or call a service to control a device. |
+| **Printers, routers, and NAS devices** | Call HTTP APIs and check DNS or TCP reachability from the gateway. |
+| **Wake-on-LAN hosts** | Wake a sleeping machine on the local network. |
 
-- **Gateway process** — Node, no build step (Node's type stripping runs the
-  TypeScript sources directly), one JSON state file, one audit log.
-- **Dashboard** on the LAN — first-run setup, agent keys and roles, device
-  pairing, tool permissions, audit, tunnel controls.
-- **MCP server** at `/mcp` — stateless Streamable HTTP, JSON-Schema tool
-  manifests, read/write annotations.
-- **REST API** at `/v1` — the same tools for scripts, with per-agent keys.
-- **OpenTunnel client** in-process — creates/reuses the tunnel, routes only
-  the loopback listener, and reports the public URL to the dashboard.
-- **Installers** — Proxmox LXC and Docker/NAS, plus a hardened systemd unit.
+The dashboard manages devices, keys, per-tool access, and the audit log. See the [full tool list](docs/operations.md#tools).
 
-## Requirements
+## Quick start
 
-- Node.js **>= 22** (the installers use Node 26). No build step.
-- `adb` on `PATH` for the Android tools (Debian/Ubuntu:
-  `android-tools-adb`; the Docker image bundles it).
-- Outbound internet for OpenTunnel and, at install time, for `npm install`.
+### Docker on Linux
 
-## Quick start from a checkout
+With Docker Engine and the Compose plugin installed:
 
-```bash
-git clone git@github.com:Sh3nron/ofi-ofo.git
+```sh
+git clone https://github.com/Sh3nron/ofi-ofo.git
 cd ofi-ofo
-npm install
-OFIOFO_TUNNEL=1 node src/main.ts serve
+docker compose up -d --build --wait
+docker compose exec -T ofi-ofo node src/main.ts setup-token
 ```
 
-On first run the gateway prints a one-time **setup token**. Open
-`http://<host>:7420/`, enter the token, and choose the admin username and
-password. Then create an agent key and connect an MCP client with the
-dashboard's tunnel URL.
+Open **`http://<gateway-ip>:7420/`** from your LAN. Enter the setup token and create your admin account. Compose uses host networking and stores keys, devices, and tunnel identity in a named volume.
 
-The packaged installers can do all of that for you: see
-[docs/operations.md](docs/operations.md).
+Compose enables OpenTunnel on first run. For a fresh LAN-only install, prefix `docker compose up` with `OFIOFO_TUNNEL=0`. For an existing installation, change the tunnel setting in the dashboard.
 
-## Connect an agent
+### Run directly from source
 
-1. In the dashboard, **Agents → Create key**. Choose `operator` (or `viewer`
-   for read-only) and copy the one-time `ofo_…` token.
-2. Point the client at the tunnel URL from the dashboard:
+Use Node.js **22.18+ on the 22.x line, 24.x, or 26.x**. Install `adb` if you want to pair Android devices.
 
-```
-URL:    https://<route>.<tunnel-id>.opentunnel.xyz/mcp
-Header: Authorization: Bearer ofo_<keyId>.<secret>
+```sh
+git clone https://github.com/Sh3nron/ofi-ofo.git
+cd ofi-ofo
+npm ci --omit=dev
+npm start -- --bind 127.0.0.1
 ```
 
-For Alia: **Settings → Integrations → Add connection → Custom server**, then
-the URL and header above. For a local script, use the same key against
-`http://127.0.0.1:7420/v1`.
+Open **<http://127.0.0.1:7420/>** and use the setup token printed in the terminal. The source install starts with the tunnel off and persists state in `~/.ofi-ofo` by default. For Proxmox, NAS, and systemd setups, see [Installing](docs/operations.md#installing).
 
-The tunnel URL is not authentication. Anyone who learns it still needs a key.
+## Connect an MCP client
 
-## CLI
+1. In the dashboard, go to **Agents → Create key**. Start with a `viewer` key scoped to `system_info` and copy the token when it appears.
+2. Add a **Streamable HTTP** MCP server in your client. Use `http://<gateway-ip>:7420/mcp` on the LAN, or copy the HTTPS MCP URL from the dashboard’s **Tunnel** section for a remote client.
+3. Set the `Authorization` header to `Bearer ofo_<keyId>.<secret>`, using your full token.
 
-```
-ofi-ofo [serve] [--port 7420] [--bind 0.0.0.0]
-ofi-ofo status
-ofi-ofo setup-token
-ofi-ofo key create <name> [--role operator|viewer] [--tools a,b,c]
-ofi-ofo key list
-ofi-ofo key revoke <keyId>
-ofi-ofo doctor
+For a quick check from the gateway host, the same key works against REST:
+
+```sh
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer $OFIOFO_KEY" \
+  http://127.0.0.1:7420/v1/tools
 ```
 
-`serve` is the default. The other commands are offline helpers against the
-same state file; the installers use `setup-token` to print the first-run
-token.
+Here `OFIOFO_KEY` is a shell variable containing the copied token. See [Alia setup](docs/operations.md#connecting-alia) and the [HTTP contract](docs/design.md#http-contract) for more.
 
-```bash
-# The key the cloud agent will use (shown once):
-node src/main.ts key create "My agent" --role operator
+## Where traffic goes
 
-# A narrower key for a local script:
-node src/main.ts key create codex --role operator --tools system_info,network_probe
-
-# Diagnostics:
-node src/main.ts status
-node src/main.ts doctor
-```
-
-## Environment variables
-
-| Variable | Default | Meaning |
+| Listener | Serves | Available from |
 | --- | --- | --- |
-| `OFIOFO_DATA_DIR` | `~/.ofi-ofo` | State: `gateway.json`, `audit.jsonl`, tunnel identity |
-| `OFIOFO_PORT` | `7420` | Dashboard + LAN API port |
-| `OFIOFO_BIND` | `0.0.0.0` | Dashboard bind address |
-| `OFIOFO_TUNNEL` | unset (off) | Set `1` to publish via OpenTunnel |
-| `OFIOFO_TUNNEL_PORT` | `7421` | Loopback-only MCP/REST listener port |
-| `OFIOFO_TUNNEL_ROUTE` | `ofi-ofo` | Route name: `https://<route>.<tunnel-id>.opentunnel.xyz/` |
-| `OFIOFO_PUBLIC_URL` | empty | Manual public URL when the tunnel is off |
-| `OFIOFO_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| Dashboard, `:7420` | Dashboard, admin API, MCP, REST | The configured bind address. Keep this on your trusted LAN or loopback. |
+| Tunnel listener, `127.0.0.1:7421` | Key-authenticated MCP and REST, plus a public health check | Loopback, and remote clients when OpenTunnel is enabled. |
 
-`--port`/`--bind` on `serve` override the persisted settings (they are written
-into the state file). The installers also set `XDG_CONFIG_HOME`,
-`XDG_DATA_HOME` and `XDG_STATE_HOME` so the OpenTunnel identity lives next to
-`gateway.json`; the gateway itself does not read them. See `.env.example`.
+OpenTunnel carries encrypted traffic to the gateway; dashboard, setup, and login routes stay off the tunneled listener. `viewer` keys can call only read tools, `operator` keys can also call write tools, and both can be scoped to specific tools and revoked. The tunnel URL itself grants no access. See the [security model](docs/design.md#security-model).
 
-## Project layout
+## Development
 
-```
-bin/ofi-ofo.mjs        Package bin: imports src/main.ts.
-src/
-  main.ts                   CLI (serve/status/setup-token/key/doctor).
-  app.ts                    Wiring: store, tools, tunnel, both listeners.
-  protocol.ts               MCP/device manifest types and limits.
-  store.ts                  JSON state (gateway.json), defaults, env parsing.
-  auth.ts                   Sessions, agent keys (ofo_…), caller resolution.
-  crypto.ts                 scrypt/SHA-256 helpers, token/id generation.
-  policy.ts                 canCall(): role + allowlist + tool on/off.
-  audit.ts                  Append-only audit.jsonl.
-  tunnel.ts                 OpenTunnel manager + status mapping.
-  devices.ts                DeviceAccess: configured ADB phones, HA config.
-  logger.ts                 Tiny structured logger.
-  mcp/server.ts             Stateless Streamable-HTTP MCP dispatch.
-  tools/                    registry, execution pipeline, validation, and the
-                            system/network/http/adb/homeassistant tool modules.
-  http/                     Router, static serving, security headers, routes.
-  web/                      Dashboard (index.html, app.css, app.js).
-install/                    Proxmox and Docker installers.
-docs/design.md              Design and security model.
-docs/operations.md          Operator guide: install, update, troubleshoot.
+```sh
+nvm use            # optional; .nvmrc selects Node 26
+npm ci
+npm run check      # JavaScript and Bash syntax, TypeScript checks, and tests
 ```
 
-State is one JSON file (`gateway.json`, atomic, 0600 in a 0700 directory)
-plus an append-only `audit.jsonl`. All mutations go through the synchronous
-`JsonStore`; the gateway is a single process, so snapshot reads are always
-consistent.
+Node runs the TypeScript directly; there’s no compile step. Start with [`src/app.ts`](src/app.ts) for gateway wiring, [`src/tools/`](src/tools/) for device integrations, or [`src/web/`](src/web/) for the dashboard. The [contributor guide](CONTRIBUTING.md) covers isolated development, CI, and where to make changes.
 
-Two listeners run in one process: the LAN listener (dashboard, `/api`, `/v1`,
-`/mcp`) and the loopback tunnel listener (`/mcp`, `/v1`, `/api/health` only).
-Every dashboard, setup, login and admin route is a 404 on the tunnel listener;
-see `allowed()` in `src/http/server.ts`.
+## License
 
-## HTTP and MCP surface
-
-All bodies are JSON; errors are `{ "error": string }`. The full contract is
-in [docs/design.md](docs/design.md). The parts other programs use:
-
-```bash
-# Health and setup
-curl http://127.0.0.1:7420/api/health
-curl http://127.0.0.1:7420/api/setup
-
-# REST /v1 with an agent key
-KEY='ofo_<keyId>.<secret>'
-curl -H "Authorization: Bearer $KEY" http://127.0.0.1:7420/v1/status
-curl -H "Authorization: Bearer $KEY" http://127.0.0.1:7420/v1/tools
-curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"host":"printer.local","port":9100}' \
-  http://127.0.0.1:7420/v1/tools/network_probe
-
-# MCP /mcp (stateless Streamable HTTP)
-curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
-  http://127.0.0.1:7420/mcp
-curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
-  http://127.0.0.1:7420/mcp
-curl -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"system_info","arguments":{}}}' \
-  http://127.0.0.1:7420/mcp
-```
-
-`GET /mcp` is 405 (no server-initiated stream); `DELETE /mcp` is 204.
-Notifications get 202 with no body.
-
-## Tools
-
-| Tool | Effect | Purpose |
-| --- | --- | --- |
-| `system_info` | read | Host OS/arch/uptime, gateway version |
-| `network_probe` | read | DNS + TCP reachability/latency to host:port |
-| `network_wake_on_lan` | write | Wake-on-LAN magic packet |
-| `http_request` | write* | Guarded HTTP(S) request (LAN targets allowed, cloud metadata blocked) |
-| `adb_devices` | read | Configured phones and online state |
-| `adb_status` | read | Model, Android version, battery, screen |
-| `adb_packages` | read | Installed packages (filterable, capped at 200) |
-| `adb_launch_app` | write | Launch an allowlisted package |
-| `adb_input` | write | Tap/swipe/text/key events |
-| `adb_open_url` | write | Open a URL in the phone browser |
-| `homeassistant_ping` | read | HA connection check |
-| `homeassistant_states` | read | Entity states by domain/search |
-| `homeassistant_get_state` | read | Single entity state |
-| `homeassistant_history` | read | Recent state history |
-| `homeassistant_call_service` | write | Call an HA service |
-
-\* Classified `write` because non-GET methods change device state; GET/HEAD
-only read. Screenshots, phone files, messages and arbitrary shells are out of
-scope for this version.
-
-## Installing
-
-### Private repository (today)
-
-The repository is private, so the raw-GitHub one-liners in `install/` do not
-work yet. Use one of these:
-
-**Docker / NAS — clone and build locally**
-
-```bash
-git clone git@github.com:Sh3nron/ofi-ofo.git /opt/ofi-ofo
-cd /opt/ofi-ofo
-docker compose up -d --build
-```
-
-The build only needs the local checkout and public npm packages. Ship an
-image instead if the NAS has no Git:
-
-```bash
-docker build -t ofi-ofo:0.1.0 .
-docker save ofi-ofo:0.1.0 | ssh nas 'docker load'
-```
-
-**Proxmox — create an LXC, push a checkout, install**
-
-The Proxmox one-liner fetches from GitHub, so for a private repository create
-the container first and run the in-container installer from a local copy
-(push the checkout into the container, then run
-`bash install/proxmox-install.sh` from `/opt/ofi-ofo`).
-
-### Public (after release)
-
-```bash
-# Proxmox node shell
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox.sh)"
-
-# Docker host / NAS
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
-```
-
-See [docs/operations.md](docs/operations.md) for paths, tokens, updates and
-troubleshooting.
-
-## Security notes
-
-- The tunnel listener answers only key-authenticated `/mcp` and `/v1`, plus
-  `/api/health`; setup, login, sessions and admin routes are 404 there.
-- Keys are stored as scrypt hashes and shown once. `viewer` keys cannot see
-  or call write tools.
-- `http_request` blocks cloud metadata endpoints and embedded credentials,
-  and does not follow redirects. Private/LAN addresses are allowed by design.
-- Tool results are capped at 256 KB; calls time out. Home Assistant tokens
-  never leave the process and are scrubbed from errors.
-- The tunnel URL is not authentication. Treat the key as the secret and the
-  URL as a bookmark.
-
-## Tests
-
-```bash
-npm test            # vitest, src/**/*.test.ts
-npm run typecheck   # tsc --noEmit
-npm run dev         # node --watch src/main.ts
-```
-
-Covered: MCP dispatch, tunnel status mapping, ADB parsing/policy, network
-tools, HTTP guards, setup/login/keys/admin, devices, Home Assistant tools and
-a full HTTP/MCP integration test.
-
-## Development notes
-
-- Node type stripping runs the sources as-is: no `enum`/`namespace`, and
-  relative imports carry `.ts` extensions.
-- `src/protocol.ts` holds the MCP/device manifest types; there is no
-  cross-repository wire contract anymore.
-- The OpenTunnel profile (`ofi-ofo`) is stable per install so the public
-  hostname survives restarts; changing the route requires a restart.
-- Docker runs as uid 10001 with `HOME=/data` so adb keys persist on the
-  volume.
-
-## Roadmap
-
-- Android screenshots and MCP image content.
-- A local approval queue for `ask`-mode keys.
-- A published image and a Home Assistant add-on.
-- mDNS discovery for printers and NAS devices.
+[MIT](LICENSE)

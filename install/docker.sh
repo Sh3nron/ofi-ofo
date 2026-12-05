@@ -342,6 +342,7 @@ printf '  3. In Alia (or any MCP client): Settings -> Integrations -> Add a cust
 printf '     tunnel MCP URL from the dashboard and header\n'
 printf '     Authorization: Bearer <your ofo_... key>.\n'
 printf '\nUpdate later by re-running:\n'
+# shellcheck disable=SC2016 # Print the command for the operator to run later.
 printf '  bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"\n'
 printf 'or, from the checkout:\n'
 printf '  cd %s && docker compose up -d --build\n' "$INSTALL_DIR"

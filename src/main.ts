@@ -24,7 +24,7 @@ Environment:
   OFIOFO_TUNNEL       "1" to publish the MCP endpoint with OpenTunnel
   OFIOFO_TUNNEL_PORT  loopback MCP port (default 7421)
   OFIOFO_TUNNEL_ROUTE stable route name (default ofi-ofo)
-  OFIOFO_LOG_LEVEL    debug | info | warn | error
+  OFIOFO_LOG_LEVEL    debug | info
 `)
 }
 
@@ -74,9 +74,10 @@ async function portFree(port: number, host = "127.0.0.1"): Promise<boolean> {
 async function doctor(store: JsonStore): Promise<void> {
   const state = store.snapshot()
   const checks: [string, boolean, string][] = []
+  const [major, minor] = process.versions.node.split(".").map(Number)
   checks.push([
     "node",
-    Number(process.versions.node.split(".")[0]) >= 22,
+    (major === 22 && minor >= 18) || major === 24 || major === 26,
     process.versions.node,
   ])
   checks.push(["data directory", true, dataDir()])
@@ -118,12 +119,13 @@ async function doctor(store: JsonStore): Promise<void> {
 
 async function main(): Promise<void> {
   const [, , command = "serve", ...rest] = process.argv
-  const store = new JsonStore()
 
   if (command === "help" || command === "--help" || command === "-h") {
     usage()
     return
   }
+
+  const store = new JsonStore()
 
   if (command === "status") {
     printState(store.snapshot())
