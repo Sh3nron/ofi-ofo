@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22.18.0", "24", "26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - name: CLI entry point
+        run: ./bin/ofi-ofo.mjs --help
+      - name: Browser companion entry point
+        run: |
+          node --check companion/browser.mjs
+          node companion/browser.mjs --help
+      - name: Lint installers
+        if: matrix.node == '26'
+        run: shellcheck install/*.sh .github/scripts/smoke-systemd.sh
+
+  desktop:
+    name: Python desktop companion
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: python3 -B -m unittest discover -s src/desktop
+
+  docker:
+    name: Docker smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OFIOFO_TUNNEL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Bind the dashboard to loopback
+        run: |
+          cat > "$RUNNER_TEMP/ofi-ofo-ci.compose.yml" <<'YAML'
+          services:
+            ofi-ofo:
+              environment:
+                OFIOFO_BIND: "127.0.0.1"
+          YAML
+          printf 'COMPOSE_FILE=docker-compose.yml:%s/ofi-ofo-ci.compose.yml\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait --wait-timeout 90
+      - name: Verify dashboard and API
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:7420/ > "$RUNNER_TEMP/ofi-ofo-dashboard.html"
+          grep -F '<title>OFI OFO</title>' "$RUNNER_TEMP/ofi-ofo-dashboard.html"
+          curl --fail --silent --show-error http://127.0.0.1:7420/api/health | jq -e '.ok == true'
+          docker compose exec -T ofi-ofo test -s /data/gateway.json
+      - name: Container diagnostics
+        if: failure()
+        run: docker compose ps --all
+      - name: Clean up
+        if: always()
+        run: docker compose down --volumes
+
+  installer:
+    name: Systemd installer smoke test
+    # The installer runs as root; use a disposable GitHub-hosted VM.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install and reinstall the gateway
+        env:
+          COMMIT: ${{ github.sha }}
+          PUBLIC_MAIN: ${{ toJSON(github.event.repository.private) == 'false' && github.repository == 'Sh3nron/ofi-ofo' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        run: |
+          if [[ "$PUBLIC_MAIN" == true ]]; then
+            installer="$RUNNER_TEMP/proxmox-install.sh"
+            curl -fsSL --retry 3 --retry-all-errors --max-time 20 \
+              "https://raw.githubusercontent.com/Sh3nron/ofi-ofo/$COMMIT/install/proxmox-install.sh" \
+              -o "$installer"
+            bash .github/scripts/smoke-systemd.sh "$installer" "$COMMIT"
+          else
+            archive="$RUNNER_TEMP/ofi-ofo.tar.gz"
+            git archive --format=tar.gz --prefix=ofi-ofo/ -o "$archive" HEAD
+            bash .github/scripts/smoke-systemd.sh install/proxmox-install.sh "$COMMIT" "$archive"
+          fi
+
+  release:
+    name: Release gate
+    if: ${{ always() }}
+    needs: [check, desktop, docker, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all CI jobs to pass
+        env:
+          JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          printf 'Required job results: %s\n' "$JOB_RESULTS"
+          jq -e 'length > 0 and all(.[]; . == "success")' <<< "$JOB_RESULTS"

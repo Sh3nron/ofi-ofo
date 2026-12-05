@@ -1,0 +1,191 @@
+import type { IncomingMessage, ServerResponse } from "node:http"
+import type { App } from "../app.ts"
+import { parseCookies, resolveCaller } from "../auth.ts"
+import { expectedToken } from "../crypto.ts"
+import {
+  fail,
+  harden,
+  json,
+  readJson,
+  type Route,
+  type RouteContext,
+} from "./http.ts"
+import { serveStatic } from "./static.ts"
+
+function matchPath(
+  wanted: string[],
+  actual: string[]
+): Record<string, string> | null {
+  if (wanted.length !== actual.length) return null
+  const params: Record<string, string> = {}
+  for (let index = 0; index < wanted.length; index += 1) {
+    const segment = wanted[index]
+    const value = actual[index]
+    if (segment.startsWith(":")) {
+      if (!value) return null
+      params[segment.slice(1)] = decodeURIComponent(value)
+      continue
+    }
+    if (segment !== value) return null
+  }
+  return params
+}
+
+/** Which routes may exist at all on the publicly published listener. */
+function isDesktopAuth(route: Route): boolean {
+  return route.auth === "desktop-pair" || route.auth === "desktop-device"
+}
+
+function tunnelRouteAllowed(route: Route): boolean {
+  return (
+    isDesktopAuth(route) ||
+    route.auth === "key" ||
+    (route.auth === "public" && route.path === "/api/health")
+  )
+}
+
+function allowed(
+  route: Route,
+  caller: Awaited<ReturnType<typeof resolveCaller>>,
+  tunnel: boolean
+): boolean {
+  if (route.auth === "public") return true
+  if (route.auth === "key") {
+    return caller.kind === "key" || (!tunnel && caller.kind === "session")
+  }
+  return caller.kind === "session"
+}
+
+async function send(res: ServerResponse, response: Response) {
+  res.statusCode = response.status
+  for (const [name, value] of response.headers) res.setHeader(name, value)
+  const body = response.body ? Buffer.from(await response.arrayBuffer()) : null
+  if (body) {
+    res.setHeader("content-length", String(body.length))
+    res.end(body)
+  } else {
+    res.end()
+  }
+}
+
+export function requestHandler(
+  app: App,
+  tunnel: boolean
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  const byMethod = new Map<string, Array<{ route: Route; segments: string[] }>>()
+  for (const route of app.routes) {
+    if (tunnel ? !tunnelRouteAllowed(route) : isDesktopAuth(route)) continue
+    const routes = byMethod.get(route.method) ?? []
+    routes.push({ route, segments: route.path.split("/").filter(Boolean) })
+    byMethod.set(route.method, routes)
+  }
+
+  return async (req, res) => {
+    let url: URL
+    try {
+      url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`)
+    } catch {
+      await send(res, fail("Bad request", 400))
+      return
+    }
+
+    try {
+      if (req.method === "OPTIONS") {
+        res.statusCode = 204
+        res.setHeader("allow", "GET, POST, PUT, PATCH, DELETE")
+        res.end()
+        return
+      }
+
+      let matched: { route: Route; params: Record<string, string> } | null =
+        null
+      const segments = url.pathname.split("/").filter(Boolean)
+      for (const { route, segments: pattern } of byMethod.get(req.method ?? "") ?? []) {
+        const params = matchPath(pattern, segments)
+        if (params) {
+          matched = { route, params }
+          break
+        }
+      }
+
+      if (!matched) {
+        if (!tunnel && (req.method === "GET" || req.method === "HEAD")) {
+          if (await serveStatic(req, res, url.pathname)) return
+        }
+        await send(res, fail("Not found", 404))
+        return
+      }
+
+      const cookies = tunnel ? {} : parseCookies(req.headers.cookie)
+      const desktopAuth = isDesktopAuth(matched.route)
+      const desktopDeviceId = desktopAuth ? app.desktop.authenticate(
+        expectedToken(req.headers.authorization),
+        matched.route.auth === "desktop-pair",
+      ) : null
+      const caller =
+        desktopAuth || matched.route.auth === "public"
+          ? { kind: "anonymous" as const, label: "anonymous" }
+          : await resolveCaller(req, app.store, cookies)
+
+      if (desktopAuth ? !desktopDeviceId : !allowed(matched.route, caller, tunnel)) {
+        const unauthorized = caller.kind === "anonymous"
+        await send(
+          res,
+          fail(
+            unauthorized ? "Authentication is required." : "Not allowed.",
+            unauthorized ? 401 : 403
+          )
+        )
+        return
+      }
+
+      let body: unknown
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        const read = await readJson(req)
+        if (!read.ok) {
+          await send(
+            res,
+            fail(
+              read.tooLarge ? "Request body is too large." : "Invalid JSON.",
+              read.tooLarge ? 413 : 400
+            )
+          )
+          return
+        }
+        body = read.value
+      }
+
+      const ctx: RouteContext = {
+        req,
+        res,
+        url,
+        params: matched.params,
+        body,
+        cookies,
+        caller,
+        ...(desktopDeviceId ? { desktopDeviceId } : {}),
+        app,
+        tunnel,
+      }
+
+      const response = await matched.route.handler(ctx)
+      if (response instanceof Response) {
+        await send(res, harden(response))
+      } else if (!res.writableEnded) {
+        // A streaming handler (SSE) owns the response.
+        if (!res.headersSent) await send(res, new Response(null, { status: 204 }))
+      }
+    } catch (error) {
+      app.log.error("request failed", {
+        path: url.pathname,
+        method: req.method,
+        error: error instanceof Error ? error.message : String(error),
+      })
+      if (!res.headersSent) {
+        await send(res, json({ error: "Internal error" }, 500))
+      } else {
+        res.end()
+      }
+    }
+  }
+}

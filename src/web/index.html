@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OFI OFO</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div id="boot" class="boot" role="status">Loading…</div>
+
+    <!-- ── Auth ─────────────────────────────────────────────────────── -->
+    <div id="auth-view" class="auth-view" hidden>
+      <div class="auth-brand">
+        <svg
+          class="brand-mark"
+          viewBox="0 0 64 64"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <rect x="4" y="4" width="56" height="56" rx="14" fill="#0f1e2e" />
+          <circle cx="20" cy="44" r="5" fill="#35c4ab" />
+          <circle cx="32" cy="20" r="5" fill="#35c4ab" />
+          <circle cx="44" cy="44" r="5" fill="#35c4ab" />
+          <path
+            d="M24 40 L28 25 M36 25 L40 40 M25 44 L39 44"
+            stroke="#35c4ab"
+            stroke-width="3"
+            stroke-linecap="round"
+            fill="none"
+          />
+        </svg>
+        <p class="auth-brand-name">OFI OFO</p>
+        <p class="auth-brand-sub">Your network, as MCP tools.</p>
+      </div>
+
+      <section
+        id="setup-card"
+        class="card auth-card"
+        aria-labelledby="setup-title"
+        hidden
+      >
+        <h1 id="setup-title">Claim this gateway</h1>
+        <p class="muted">
+          First run. Enter the one-time setup token printed when the gateway
+          started, then choose an admin username and password.
+        </p>
+        <p id="setup-error" class="form-error" role="alert" hidden></p>
+        <form id="setup-form" novalidate>
+          <div class="field">
+            <label for="setup-token">Setup token</label>
+            <input
+              id="setup-token"
+              name="token"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <p id="setup-token-hint" class="hint">
+              Prefilled when this page is opened on the gateway machine.
+            </p>
+          </div>
+          <div class="field">
+            <label for="setup-username">Username</label>
+            <input
+              id="setup-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="setup-password">Password</label>
+            <input
+              id="setup-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+            <p class="hint">At least 10 characters.</p>
+          </div>
+          <div class="field">
+            <label for="setup-confirm">Confirm password</label>
+            <input
+              id="setup-confirm"
+              name="confirm"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">
+            Create admin account
+          </button>
+        </form>
+      </section>
+
+      <section
+        id="login-card"
+        class="card auth-card"
+        aria-labelledby="login-title"
+        hidden
+      >
+        <h1 id="login-title">Sign in</h1>
+        <p class="muted">Sign in to manage this gateway.</p>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-username">Username</label>
+            <input
+              id="login-username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">
+            Sign in
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <!-- ── App shell ────────────────────────────────────────────────── -->
+    <div id="app-view" class="app-shell" hidden>
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <svg
+            class="brand-mark brand-mark-sm"
+            viewBox="0 0 64 64"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="#0f1e2e" />
+            <circle cx="20" cy="44" r="5" fill="#35c4ab" />
+            <circle cx="32" cy="20" r="5" fill="#35c4ab" />
+            <circle cx="44" cy="44" r="5" fill="#35c4ab" />
+            <path
+              d="M24 40 L28 25 M36 25 L40 40 M25 44 L39 44"
+              stroke="#35c4ab"
+              stroke-width="3"
+              stroke-linecap="round"
+              fill="none"
+            />
+          </svg>
+          <div>
+            <p class="sidebar-brand-name">Local Gateway</p>
+            <p class="sidebar-brand-sub">one foot in, one foot out</p>
+          </div>
+        </div>
+
+        <nav aria-label="Primary">
+          <ul class="nav-list">
+            <li>
+              <a class="nav-link" data-nav="overview" href="#/overview"
+                >Overview</a
+              >
+            </li>
+            <li>
+              <a class="nav-link" data-nav="agents" href="#/agents">Agents</a>
+            </li>
+            <li>
+              <a class="nav-link" data-nav="devices" href="#/devices"
+                >Devices</a
+              >
+            </li>
+            <li>
+              <a class="nav-link" data-nav="tools" href="#/tools">Tools</a>
+            </li>
+            <li>
+              <a class="nav-link" data-nav="audit" href="#/audit">Audit</a>
+            </li>
+            <li>
+              <a class="nav-link" data-nav="settings" href="#/settings"
+                >Settings</a
+              >
+            </li>
+          </ul>
+        </nav>
+
+        <div class="sidebar-foot">
+          <p class="signed-in">
+            Signed in as
+            <span id="session-username" class="username"></span>
+          </p>
+          <p class="conn-row">
+            <span class="conn-dot js-conn-dot" data-state="down"></span>
+            <span class="js-conn-label">Connecting…</span>
+          </p>
+          <button id="logout-btn" class="btn btn-ghost btn-block" type="button">
+            Log out
+          </button>
+        </div>
+      </aside>
+
+      <div class="main-col">
+        <header class="topbar">
+          <button
+            id="menu-btn"
+            class="btn btn-ghost menu-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="sidebar"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              class="icon"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M4 7h16M4 12h16M4 17h16"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </svg>
+            Menu
+          </button>
+          <p id="screen-title" class="topbar-title">Overview</p>
+          <div class="topbar-right">
+            <span id="topbar-tunnel-badge" class="badge badge-muted"
+              >Tunnel…</span
+            >
+            <span
+              class="conn-dot js-conn-dot"
+              data-state="down"
+              title="Live updates"
+            ></span>
+          </div>
+        </header>
+
+        <main id="main" class="main" tabindex="-1">
+          <p id="screen-announcer" class="sr-only" aria-live="polite"></p>
+
+          <!-- Overview -->
+          <section
+            class="screen"
+            data-screen="overview"
+            aria-labelledby="overview-title"
+          >
+            <div class="screen-head">
+              <div>
+                <h2 id="overview-title">Overview</h2>
+                <p id="overview-meta" class="muted"></p>
+              </div>
+            </div>
+            <div id="overview-loading" class="loading" role="status">
+              Loading…
+            </div>
+            <div id="overview-body" hidden>
+              <div class="grid-stats">
+                <div class="card stat-card">
+                  <p class="stat-label">Agent keys</p>
+                  <p id="stat-keys" class="stat-value">—</p>
+                </div>
+                <div class="card stat-card">
+                  <p class="stat-label">Devices</p>
+                  <p id="stat-devices" class="stat-value">—</p>
+                </div>
+                <div class="card stat-card">
+                  <p class="stat-label">Tools</p>
+                  <p id="stat-tools" class="stat-value">—</p>
+                </div>
+              </div>
+
+              <section class="card" aria-labelledby="tunnel-title">
+                <div class="card-head">
+                  <h3 id="tunnel-title">Tunnel</h3>
+                  <span id="tunnel-badge" class="badge badge-muted">…</span>
+                </div>
+                <div id="tunnel-url-row" class="url-row" hidden>
+                  <code id="tunnel-url" class="mono url-text"></code>
+                  <button
+                    id="copy-tunnel-url"
+                    class="btn btn-small"
+                    type="button"
+                  >
+                    Copy URL
+                  </button>
+                </div>
+                <p id="tunnel-detail" class="muted"></p>
+              </section>
+
+              <section class="card" aria-labelledby="connect-title">
+                <h3 id="connect-title">Connect an agent</h3>
+                <ol class="steps">
+                  <li>
+                    In Alia (or any MCP client), open
+                    <strong>Settings → Integrations</strong> and choose
+                    <strong>Add connection</strong>.
+                  </li>
+                  <li>
+                    Paste the MCP URL:
+                    <span class="inline-url">
+                      <code id="connect-mcp-url" class="mono"></code>
+                      <button
+                        id="copy-connect-url"
+                        class="btn btn-small"
+                        type="button"
+                      >
+                        Copy
+                      </button>
+                    </span>
+                  </li>
+                  <li>
+                    Add a header named
+                    <code class="mono">Authorization</code> with the value
+                    <code class="mono">Bearer &lt;key&gt;</code>.
+                    <a href="#/agents">Create a key</a> first if you have not.
+                  </li>
+                </ol>
+                <p id="connect-note" class="muted"></p>
+              </section>
+
+              <section class="card" aria-labelledby="recent-title">
+                <div class="card-head">
+                  <h3 id="recent-title">Recent activity</h3>
+                  <a href="#/audit">View audit log</a>
+                </div>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Time</th>
+                        <th scope="col">Tool</th>
+                        <th scope="col">Caller</th>
+                        <th scope="col">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody id="recent-body"></tbody>
+                  </table>
+                </div>
+                <p id="recent-empty" class="muted" hidden>No tool calls yet.</p>
+              </section>
+            </div>
+          </section>
+
+          <!-- Agents -->
+          <section
+            class="screen"
+            data-screen="agents"
+            aria-labelledby="agents-title"
+            hidden
+          >
+            <div class="screen-head">
+              <div>
+                <h2 id="agents-title">Agents</h2>
+                <p class="muted">
+                  Keys let Alia, Claude Code, Codex or a script call this
+                  gateway. <strong>Operator</strong> keys can use the tools you
+                  allow; <strong>viewer</strong> keys can only use read tools.
+                </p>
+              </div>
+            </div>
+            <div id="agents-loading" class="loading" role="status">
+              Loading…
+            </div>
+            <div id="agents-body" hidden>
+              <section class="card" aria-labelledby="create-key-title">
+                <h3 id="create-key-title">Create key</h3>
+                <form id="key-create-form" novalidate>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="key-name">Name</label>
+                      <input
+                        id="key-name"
+                        name="name"
+                        type="text"
+                        maxlength="60"
+                        placeholder="My agent"
+                        required
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="key-role">Role</label>
+                      <select id="key-role" name="role">
+                        <option value="operator">Operator</option>
+                        <option value="viewer">Viewer</option>
+                      </select>
+                    </div>
+                  </div>
+                  <fieldset class="fieldset">
+                    <legend>Tools</legend>
+                    <label class="check-row" for="key-all-tools">
+                      <input id="key-all-tools" type="checkbox" checked />
+                      <span>All tools</span>
+                    </label>
+                    <div id="key-tools-list" class="check-grid"></div>
+                    <p class="hint">
+                      Untick “All tools” to allow only the tools selected below.
+                    </p>
+                  </fieldset>
+                  <button class="btn btn-primary" type="submit">
+                    Create key
+                  </button>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="keys-title">
+                <h3 id="keys-title">Keys</h3>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Tools</th>
+                        <th scope="col">Last used</th>
+                        <th scope="col">State</th>
+                        <th scope="col">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="keys-body"></tbody>
+                  </table>
+                </div>
+                <p id="keys-empty" class="muted" hidden>
+                  No keys yet. Create one above and add it to your agent or another
+                  agent.
+                </p>
+              </section>
+            </div>
+          </section>
+
+          <!-- Devices -->
+          <section
+            class="screen"
+            data-screen="devices"
+            aria-labelledby="devices-title"
+            hidden
+          >
+            <div class="screen-head">
+              <div>
+                <h2 id="devices-title">Devices</h2>
+                <p class="muted">
+                  Phones over ADB and Home Assistant on your own network.
+                </p>
+              </div>
+            </div>
+            <div id="devices-loading" class="loading" role="status">
+              Loading…
+            </div>
+            <div id="devices-body" hidden>
+              <section class="card" aria-labelledby="adb-title">
+                <div class="card-head">
+                  <h3 id="adb-title">Android devices (ADB)</h3>
+                  <button id="scan-btn" class="btn btn-small" type="button">
+                    Scan for devices
+                  </button>
+                </div>
+                <p id="adb-empty" class="muted" hidden>
+                  No Android devices yet. Add one by its wireless debugging
+                  address, pair it, or scan for attached devices.
+                </p>
+                <div id="adb-list" class="device-grid"></div>
+                <div id="scan-results" class="scan-results" hidden>
+                  <h4 class="subhead">Found on this network path</h4>
+                  <div id="scan-list"></div>
+                  <p id="scan-empty" class="muted" hidden>
+                    No devices responded. Check that wireless debugging is on
+                    and the phone is reachable.
+                  </p>
+                </div>
+
+                <div class="form-two-col">
+                  <form id="adb-add-form" novalidate class="subform">
+                    <h4 class="subhead">Add device</h4>
+                    <div class="field">
+                      <label for="adb-name">Name</label>
+                      <input
+                        id="adb-name"
+                        name="name"
+                        type="text"
+                        maxlength="60"
+                        placeholder="Living room phone"
+                        required
+                      />
+                    </div>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="adb-host">Host</label>
+                        <input
+                          id="adb-host"
+                          name="host"
+                          type="text"
+                          placeholder="192.168.1.40"
+                          required
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="adb-port">Port</label>
+                        <input
+                          id="adb-port"
+                          name="port"
+                          type="number"
+                          value="5555"
+                          min="1"
+                          max="65535"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <button class="btn btn-primary" type="submit">
+                      Add device
+                    </button>
+                  </form>
+
+                  <form id="adb-pair-form" novalidate class="subform">
+                    <h4 class="subhead">Pair device</h4>
+                    <p class="hint">
+                      On the phone: Settings → System → Developer options →
+                      Wireless debugging → Pair device with pairing code.
+                    </p>
+                    <div class="field">
+                      <label for="pair-name">Name (optional)</label>
+                      <input
+                        id="pair-name"
+                        name="name"
+                        type="text"
+                        maxlength="60"
+                      />
+                    </div>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="pair-host">Host</label>
+                        <input
+                          id="pair-host"
+                          name="host"
+                          type="text"
+                          placeholder="192.168.1.40"
+                          required
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="pair-code">Pairing code</label>
+                        <input
+                          id="pair-code"
+                          name="code"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="6"
+                          placeholder="123456"
+                          autocomplete="off"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div class="form-grid">
+                      <div class="field">
+                        <label for="pair-port">Pairing port</label>
+                        <input
+                          id="pair-port"
+                          name="pairPort"
+                          type="number"
+                          min="1"
+                          max="65535"
+                          placeholder="37123"
+                          required
+                        />
+                      </div>
+                      <div class="field">
+                        <label for="pair-connect-port">Connect port</label>
+                        <input
+                          id="pair-connect-port"
+                          name="connectPort"
+                          type="number"
+                          min="1"
+                          max="65535"
+                          placeholder="5555"
+                        />
+                      </div>
+                    </div>
+                    <button class="btn btn-primary" type="submit">
+                      Pair device
+                    </button>
+                  </form>
+                </div>
+              </section>
+
+              <section class="card" aria-labelledby="ha-title">
+                <div class="card-head">
+                  <h3 id="ha-title">Home Assistant</h3>
+                  <span id="ha-badge" class="badge badge-muted">…</span>
+                </div>
+                <p id="ha-status" class="muted"></p>
+                <form id="ha-form" novalidate>
+                  <div class="field">
+                    <label for="ha-url">URL</label>
+                    <input
+                      id="ha-url"
+                      name="url"
+                      type="url"
+                      placeholder="http://192.168.1.10:8123"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="ha-token">Long-lived access token</label>
+                    <input
+                      id="ha-token"
+                      name="token"
+                      type="password"
+                      autocomplete="off"
+                      placeholder="Leave blank to keep the existing token"
+                    />
+                    <p class="hint">
+                      Create one in Home Assistant under your profile → Security
+                      → Long-lived access tokens. The token is stored only on
+                      this gateway and never shown again.
+                    </p>
+                  </div>
+                  <div class="btn-row">
+                    <button class="btn btn-primary" type="submit">
+                      Save Home Assistant
+                    </button>
+                    <button
+                      id="ha-remove-btn"
+                      class="btn btn-danger-ghost"
+                      type="button"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </div>
+          </section>
+
+          <!-- Tools -->
+          <section
+            class="screen"
+            data-screen="tools"
+            aria-labelledby="tools-title"
+            hidden
+          >
+            <div class="screen-head">
+              <div>
+                <h2 id="tools-title">Tools</h2>
+                <p class="muted">
+                  Every tool is enabled unless you turn it off here. Write tools
+                  can change things on your network — keys still control who may
+                  call them.
+                </p>
+              </div>
+            </div>
+            <div id="tools-loading" class="loading" role="status">Loading…</div>
+            <div id="tools-body" hidden>
+              <section class="card" aria-labelledby="tools-list-title">
+                <h3 id="tools-list-title" class="sr-only">Available tools</h3>
+                <div id="tools-list" class="tools-list"></div>
+                <p id="tools-empty" class="muted" hidden>No tools.</p>
+              </section>
+            </div>
+          </section>
+
+          <!-- Audit -->
+          <section
+            class="screen"
+            data-screen="audit"
+            aria-labelledby="audit-title"
+            hidden
+          >
+            <div class="screen-head">
+              <div>
+                <h2 id="audit-title">Audit log</h2>
+                <p class="muted">
+                  Every tool call through this gateway. Updates live as calls
+                  happen.
+                </p>
+              </div>
+              <button
+                id="audit-clear-btn"
+                class="btn btn-danger-ghost"
+                type="button"
+              >
+                Clear log
+              </button>
+            </div>
+
+            <section class="card" aria-labelledby="audit-filters-title">
+              <h3 id="audit-filters-title" class="sr-only">Filters</h3>
+              <form id="audit-filter-form" class="filter-form" novalidate>
+                <div class="field">
+                  <label for="audit-filter-tool">Tool name</label>
+                  <input
+                    id="audit-filter-tool"
+                    type="text"
+                    placeholder="adb_status"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="field">
+                  <label for="audit-filter-via">Via</label>
+                  <select id="audit-filter-via">
+                    <option value="">All routes</option>
+                    <option value="local">Local</option>
+                    <option value="cloud">Cloud (tunnel)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="audit-filter-ok">Result</label>
+                  <select id="audit-filter-ok">
+                    <option value="">All results</option>
+                    <option value="true">Successful</option>
+                    <option value="false">Failed</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary filter-submit" type="submit">
+                  Apply filters
+                </button>
+              </form>
+              <p id="audit-count" class="muted audit-count"></p>
+              <div id="audit-loading" class="loading" role="status">
+                Loading…
+              </div>
+              <div class="table-wrap" id="audit-table-wrap" hidden>
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Time</th>
+                      <th scope="col">Caller</th>
+                      <th scope="col">Via</th>
+                      <th scope="col">Tool</th>
+                      <th scope="col">Effect</th>
+                      <th scope="col">Result</th>
+                      <th scope="col">Duration</th>
+                      <th scope="col">Error</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-body"></tbody>
+                </table>
+              </div>
+              <p id="audit-empty" class="muted" hidden>
+                No audit entries match.
+              </p>
+            </section>
+          </section>
+
+          <!-- Settings -->
+          <section
+            class="screen"
+            data-screen="settings"
+            aria-labelledby="settings-title"
+            hidden
+          >
+            <div class="screen-head">
+              <div>
+                <h2 id="settings-title">Settings</h2>
+                <p class="muted">
+                  Listeners, tunnel and logging for this gateway.
+                </p>
+              </div>
+            </div>
+            <div id="settings-loading" class="loading" role="status">
+              Loading…
+            </div>
+            <div id="settings-body" hidden>
+              <section class="card" aria-labelledby="general-title">
+                <h3 id="general-title">General</h3>
+                <form id="settings-form" novalidate>
+                  <div class="form-grid form-grid-3">
+                    <div class="field">
+                      <label for="settings-bind">Bind address</label>
+                      <input id="settings-bind" type="text" />
+                    </div>
+                    <div class="field">
+                      <label for="settings-port">Dashboard port</label>
+                      <input
+                        id="settings-port"
+                        type="number"
+                        min="1"
+                        max="65535"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="settings-log-level">Log level</label>
+                      <select id="settings-log-level">
+                        <option value="debug">Debug</option>
+                        <option value="info">Info</option>
+                        <option value="warn">Warn</option>
+                        <option value="error">Error</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-grid form-grid-3">
+                    <div class="field">
+                      <label for="settings-tunnel-port">Tunnel port</label>
+                      <input
+                        id="settings-tunnel-port"
+                        type="number"
+                        min="1"
+                        max="65535"
+                      />
+                      <p class="hint">Loopback listener OpenTunnel reaches.</p>
+                    </div>
+                    <div class="field">
+                      <label for="settings-tunnel-route">Tunnel route</label>
+                      <input id="settings-tunnel-route" type="text" />
+                      <p class="hint">
+                        Host becomes
+                        <code class="mono"
+                          >&lt;route&gt;.&lt;id&gt;.opentunnel.xyz</code
+                        >.
+                      </p>
+                    </div>
+                    <div class="field">
+                      <label for="settings-public-url">Public URL</label>
+                      <input
+                        id="settings-public-url"
+                        type="url"
+                        placeholder="Optional — your own reverse proxy"
+                      />
+                    </div>
+                  </div>
+                  <label
+                    class="check-row check-row-block"
+                    for="settings-tunnel-enabled"
+                  >
+                    <input id="settings-tunnel-enabled" type="checkbox" />
+                    <span>Enable OpenTunnel</span>
+                  </label>
+                  <p id="restart-note" class="note-warn" role="status" hidden>
+                    Restart required — changing the bind address, ports or
+                    tunnel route takes effect after you restart the gateway
+                    process.
+                  </p>
+                  <button class="btn btn-primary" type="submit">
+                    Save settings
+                  </button>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="remote-desktop-title">
+                <div class="card-head">
+                  <h3 id="remote-desktop-title">Remote desktops</h3>
+                  <button id="desktop-refresh" class="btn btn-small" type="button">Refresh desktops</button>
+                </div>
+                <p class="muted">Pair a workstation, then add its device ID and tool grants in Home access. The workstation user starts each share locally.</p>
+                <form id="desktop-pair-form">
+                  <div class="field">
+                    <label for="desktop-name">Workstation name</label>
+                    <input id="desktop-name" type="text" maxlength="60" required />
+                  </div>
+                  <button class="btn" type="submit">Create pairing code</button>
+                </form>
+                <p id="desktop-pair-result" class="hint" role="status"></p>
+                <div id="desktop-devices"></div>
+              </section>
+
+              <section class="card" aria-labelledby="home-access-title">
+                <h3 id="home-access-title">Home access</h3>
+                <p class="muted">
+                  Name devices and rooms, then grant each agent key access to
+                  specific tools and targets. A key with “All tools” still needs these grants.
+                </p>
+                <form id="home-access-form">
+                  <div class="field">
+                    <label for="home-access-config">Targets and grants (JSON)</label>
+                    <textarea id="home-access-config" class="mono" rows="12" spellcheck="false" required></textarea>
+                    <p class="hint" id="home-access-ids"></p>
+                  </div>
+                  <div class="btn-row">
+                    <button id="home-access-save" class="btn btn-primary" type="submit" disabled>Save home access</button>
+                    <button id="home-access-reload" class="btn" type="button">Reload saved configuration</button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="ssh-access-title">
+                <h3 id="ssh-access-title">SSH access</h3>
+                <p class="muted">
+                  Configure private servers with pinned host keys, separate login profiles, and
+                  approved actions. Agents call those actions over the OpenTunnel MCP URL.
+                </p>
+                <form id="ssh-access-form">
+                  <div class="field">
+                    <label for="ssh-access-config">Servers, logins and grants (JSON)</label>
+                    <textarea id="ssh-access-config" class="mono" rows="12" spellcheck="false" required></textarea>
+                    <p class="hint">
+                      Server: <code>id, host, port, hostKey</code>.
+                      Login: <code>id, serverId, username, tier, actions</code>.
+                      Action: <code>id, mode, argv</code>.
+                      Grant: <code>keyId, targetId, read, run, sudo</code>.
+                      Use <code>read</code>, <code>run</code> or <code>sudo</code> for the login tier
+                      and action mode. Each grant lists action IDs under its matching mode.
+                    </p>
+                    <p class="hint" id="ssh-access-ids"></p>
+                  </div>
+                  <div class="btn-row">
+                    <button id="ssh-access-save" class="btn btn-primary" type="submit" disabled>Save SSH access</button>
+                    <button id="ssh-access-reload" class="btn" type="button">Reload saved configuration</button>
+                  </div>
+                </form>
+                <form id="ssh-credential-form">
+                  <div class="field">
+                    <label for="ssh-credential-login">Saved login profile</label>
+                    <select id="ssh-credential-login" required disabled></select>
+                  </div>
+                  <div class="field">
+                    <label for="ssh-credential-file">OpenSSH Ed25519 private key file</label>
+                    <input id="ssh-credential-file" type="file" required disabled />
+                    <p class="hint">Use a local or trusted HTTPS dashboard. The key must be unencrypted and dedicated to this login.</p>
+                  </div>
+                  <div class="btn-row">
+                    <button id="ssh-credential-import" class="btn btn-primary" type="submit" disabled>Import or rotate key</button>
+                    <button id="ssh-credential-revoke" class="btn btn-danger" type="button" disabled>Remove key</button>
+                  </div>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="workspace-requests-title">
+                <div class="card-head">
+                  <h3 id="workspace-requests-title">Workspace requests</h3>
+                  <button
+                    id="workspace-refresh-btn"
+                    class="btn btn-small"
+                    type="button"
+                  >
+                    Refresh requests
+                  </button>
+                </div>
+                <p class="muted">
+                  When an agent asks you to pick a file with
+                  <code class="mono">local_pick_file</code>, its request
+                  appears here. Choose a file from this device to upload, or
+                  enter a path relative to the workspace target's configured
+                  root. Nothing is shared with the agent until you approve
+                  it here.
+                </p>
+                <div id="workspace-requests-list" class="device-grid"></div>
+                <p id="workspace-empty" class="muted" hidden>
+                  No pending workspace requests.
+                </p>
+              </section>
+
+              <section class="card" aria-labelledby="tunnel-card-title">
+                <div class="card-head">
+                  <h3 id="tunnel-card-title">Tunnel</h3>
+                  <span id="settings-tunnel-badge" class="badge badge-muted"
+                    >…</span
+                  >
+                </div>
+                <p id="settings-tunnel-detail" class="muted"></p>
+                <div id="settings-tunnel-url-row" class="url-row" hidden>
+                  <code id="settings-tunnel-url" class="mono url-text"></code>
+                  <button
+                    id="copy-settings-tunnel-url"
+                    class="btn btn-small"
+                    type="button"
+                  >
+                    Copy URL
+                  </button>
+                </div>
+                <div class="btn-row">
+                  <button id="tunnel-start-btn" class="btn" type="button">
+                    Start tunnel
+                  </button>
+                  <button id="tunnel-stop-btn" class="btn" type="button">
+                    Stop tunnel
+                  </button>
+                  <button id="tunnel-restart-btn" class="btn" type="button">
+                    Restart tunnel
+                  </button>
+                </div>
+              </section>
+
+              <section class="card" aria-labelledby="password-title">
+                <h3 id="password-title">Change password</h3>
+                <form id="password-form" novalidate>
+                  <div class="form-grid form-grid-3">
+                    <div class="field">
+                      <label for="pw-current">Current password</label>
+                      <input
+                        id="pw-current"
+                        type="password"
+                        autocomplete="current-password"
+                        required
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="pw-next">New password</label>
+                      <input
+                        id="pw-next"
+                        type="password"
+                        autocomplete="new-password"
+                        required
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="pw-confirm">Confirm new password</label>
+                      <input
+                        id="pw-confirm"
+                        type="password"
+                        autocomplete="new-password"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <button class="btn btn-primary" type="submit">
+                    Change password
+                  </button>
+                </form>
+              </section>
+
+              <section class="card" aria-labelledby="session-title">
+                <h3 id="session-title">Session</h3>
+                <p class="muted">End this browser session.</p>
+                <button id="logout-btn-settings" class="btn" type="button">
+                  Log out
+                </button>
+              </section>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- ── Dialogs ──────────────────────────────────────────────────── -->
+    <dialog id="token-dialog" class="dialog" aria-labelledby="token-title">
+      <h2 id="token-title">Key created</h2>
+      <p id="token-key-name" class="muted"></p>
+      <p class="warn-text">Copy this token now. It will not be shown again.</p>
+      <div class="token-row">
+        <code id="token-value" class="mono token-text"></code>
+        <button id="copy-token-btn" class="btn btn-primary" type="button">
+          Copy token
+        </button>
+      </div>
+      <div class="dialog-actions">
+        <button id="token-close-btn" class="btn" type="button">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="key-dialog" class="dialog" aria-labelledby="key-dialog-title">
+      <h2 id="key-dialog-title">Edit key</h2>
+      <form id="key-edit-form" novalidate>
+        <div class="field">
+          <label for="edit-key-name">Name</label>
+          <input id="edit-key-name" type="text" maxlength="60" required />
+        </div>
+        <div class="field">
+          <label for="edit-key-role">Role</label>
+          <select id="edit-key-role">
+            <option value="operator">Operator</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </div>
+        <fieldset class="fieldset">
+          <legend>Tools</legend>
+          <label class="check-row" for="edit-key-all">
+            <input id="edit-key-all" type="checkbox" />
+            <span>All tools</span>
+          </label>
+          <div id="edit-key-tools" class="check-grid"></div>
+        </fieldset>
+        <div class="dialog-actions">
+          <button id="key-dialog-cancel" class="btn btn-ghost" type="button">
+            Cancel
+          </button>
+          <button class="btn btn-primary" type="submit">Save key</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog
+      id="confirm-dialog"
+      class="dialog dialog-sm"
+      aria-labelledby="confirm-title"
+    >
+      <h2 id="confirm-title">Confirm</h2>
+      <p id="confirm-message" class="muted"></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" class="btn btn-ghost" type="button">
+          Cancel
+        </button>
+        <button id="confirm-ok" class="btn btn-primary" type="button">
+          Confirm
+        </button>
+      </div>
+    </dialog>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+  </body>
+</html>

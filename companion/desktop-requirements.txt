@@ -1,0 +1,5 @@
+Pillow>=11.2.1
+python-xlib>=0.33; sys_platform == "linux"
+pyobjc-framework-Quartz>=10.3; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices>=10.3; sys_platform == "darwin"
+pywin32>=306; sys_platform == "win32"

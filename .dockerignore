@@ -1,0 +1,36 @@
+# Build release images from a clean checkout.
+*
+!Dockerfile
+!LICENSE
+!package.json
+!package-lock.json
+!bin/ofi-ofo.mjs
+!src/
+
+# Tests, fixtures, and Python tooling are not runtime inputs.
+**/*.test.ts
+**/test_*.py
+**/*_test.py
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.venv
+src/ssh/fixtures
+
+# Exclude common local state and credentials even inside src/.
+**/.env*
+**/.ofi-ofo
+**/gateway.json*
+**/audit.jsonl*
+**/home-events.json*
+**/.git
+**/node_modules
+**/.android
+**/.ssh
+**/.git-credentials
+**/.netrc
+**/.npmrc
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
