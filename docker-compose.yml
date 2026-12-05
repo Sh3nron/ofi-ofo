@@ -1,0 +1,57 @@
+# OFI OFO — one service.
+#
+#   docker compose up -d --build
+#
+# Host networking is deliberate: the gateway reaches phones (ADB), Home
+# Assistant and other LAN devices, and sends Wake-on-LAN broadcasts, so it
+# must share the host's network namespace rather than sit behind Docker NAT.
+# The dashboard (port 7420) therefore binds the host's LAN address directly;
+# keep it on a trusted LAN/VLAN. The tunnel listener stays loopback-only
+# inside the gateway either way, and the dashboard is never published
+# through it.
+#
+# Bridge alternative (dashboard reachable only via a published port, and
+# LAN-device features limited to whatever is routable from the bridge
+# network — ADB/WoL to the physical LAN usually will not work well):
+#
+#   network_mode: bridge
+#   ports:
+#     - "7420:7420"
+
+services:
+  ofi-ofo:
+    build:
+      context: "."
+      dockerfile: "Dockerfile"
+    container_name: ofi-ofo
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      OFIOFO_DATA_DIR: "/data"
+      OFIOFO_BIND: "0.0.0.0"
+      OFIOFO_PORT: "7420"
+      OFIOFO_TUNNEL: "1"
+      OFIOFO_TUNNEL_PORT: "7421"
+      OFIOFO_TUNNEL_ROUTE: "ofi-ofo"
+      OFIOFO_LOG_LEVEL: "info"
+      XDG_CONFIG_HOME: "/data/xdg/config"
+      XDG_DATA_HOME: "/data/xdg/data"
+      XDG_STATE_HOME: "/data/xdg/state"
+      HOME: "/data"
+    volumes:
+      - ofi-ofo-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:7420/api/health').then((r) => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  ofi-ofo-data:

@@ -1,0 +1,12 @@
+# The image only needs the gateway sources, not the repository's tests or
+# local state. Keep the context small for NAS/Proxmox builds.
+.git
+.github
+node_modules
+**/node_modules
+coverage
+dist
+*.log
+.env
+gateway.json
+audit.jsonl
