@@ -10,8 +10,9 @@ printer or router's HTTP API, Wake-on-LAN for a sleeping PC.
 
 One install gives you:
 
-- a **web dashboard** on your LAN (`http://<host>:7420`) for pairing devices,
-  creating agent keys, and reading the audit log;
+- a **web dashboard** on your LAN (`http://<host>:7420`) for adding devices,
+  creating agents and choosing what each can reach, approving file requests,
+  and reading the activity log;
 - an **MCP server** at `/mcp` exposing the tools below;
 - an optional **OpenTunnel** connection that publishes MCP and REST at a
   stable HTTPS hostname, so a cloud-hosted MCP client can reach your LAN
@@ -294,10 +295,15 @@ cookie is HttpOnly + SameSite=Strict, and login attempts are rate limited.
 
 Then, in the dashboard:
 
-1. **Pair your devices** (ADB phone, Home Assistant) — see below.
-2. **Create an agent key** named e.g. `My agent` (role and tool scope below).
-   Copy the `ofo_…` token immediately: it is shown **once** and only its
-   scrypt hash is stored.
+The **Get set up** card on the Overview walks through the same steps:
+
+1. **Add your devices** under **Devices › Add Device** (Android phone or TV,
+   Home Assistant, a computer over SSH, printers, folders…) — see below.
+2. **Create an agent** under **Agents › New Agent**: name it, choose
+   **Can view** or **Can control**, and tick the devices it may use (roles
+   and scope below). Copy the `ofo_…` key immediately: it is shown **once**
+   and only its scrypt hash is stored. The same sheet shows ready-to-paste
+   client configs and turns green on the agent's first call.
 3. **Connect a client.** On the LAN, use `http://<host>:7420/mcp`; for a
    cloud client, copy the HTTPS MCP URL from **Settings › Remote access**.
    It looks like

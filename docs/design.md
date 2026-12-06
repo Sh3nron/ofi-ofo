@@ -13,8 +13,9 @@ foot in your network and one foot out.
 
 One install gives the user:
 
-- a **web dashboard** on the LAN for pairing devices, creating agent keys,
-  roles and tool permissions, and reading the audit log;
+- a **web dashboard** on the LAN for adding devices, creating agents and
+  choosing what each one can reach, approving file requests, and reading the
+  activity log;
 - an **MCP server** at `/mcp` exposing typed tools;
 - an optional **OpenTunnel** connection that publishes the gateway API at a
   stable HTTPS hostname without inbound port forwarding;
@@ -113,6 +114,13 @@ either a JSON-RPC error or a tool result with `isError: true`.
 | `POST /api/logout` | | `{ ok }` |
 
 ### Session (admin)
+
+The core admin routes are below. The dashboard also uses the unified access
+model (`/api/access/catalog`, `/api/keys/:id/access`), key rotation and
+permanent delete, activity stats and CSV export, onboarding, sessions, the
+devices summary and connect info. Every dashboard route, with request and
+response shapes and SSE events, is documented in
+[docs/ux-build/api-contract.md](ux-build/api-contract.md).
 
 | Route | Body / query | Response |
 | --- | --- | --- |

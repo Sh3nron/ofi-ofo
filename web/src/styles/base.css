@@ -164,7 +164,9 @@
   }
 
   .sheet-panel {
-    background: var(--glass-strong);
+    /* Text-heavy overlays use the opaque (regular) material: the glass tint
+       sits on an opaque surface so content behind never shows through. */
+    background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--surface);
     border: 1px solid var(--glass-border);
     box-shadow: var(--shadow-sheet);
     backdrop-filter: blur(30px) saturate(150%);
@@ -172,7 +174,9 @@
   }
 
   .popover-panel {
-    background: var(--glass-strong);
+    /* Text-heavy overlays use the opaque (regular) material: the glass tint
+       sits on an opaque surface so content behind never shows through. */
+    background: linear-gradient(var(--glass-strong), var(--glass-strong)), var(--surface);
     border: 1px solid var(--glass-border);
     box-shadow: var(--shadow-popover);
     backdrop-filter: blur(30px) saturate(150%);

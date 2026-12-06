@@ -213,7 +213,7 @@ export function AgentReadyPanel({
         <CopyField
           value={token}
           displayValue={maskToken(token)}
-          label="Copy agent key"
+          label="Copy Key"
           copyLabel="Copy Key"
           copyVariant="primary"
           onCopied={() => {

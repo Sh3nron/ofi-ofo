@@ -3,7 +3,7 @@
 Ask the owner to pick one file for a granted workspace target. The call
 does not block: it records (or re-checks) a pending request and returns
 immediately. Only the signed-in owner can approve a request, in the
-dashboard under **Settings → Workspace requests**, by picking a file
+dashboard under **Requests** (the bell in the top bar), by picking a file
 there. A caller can never approve its own request.
 
 - **Effect:** `read` (it only opens a pending owner request and
@@ -45,13 +45,13 @@ blocks waiting for the owner):
   "targetId": "desk-files",
   "status": "waiting",
   "requestId": "req-42",
-  "message": "Waiting for the owner to pick a file in Settings → Workspace requests. Submit this same targetId and message again later to check whether a file was approved."
+  "message": "Waiting for the owner to pick a file under Requests in the dashboard. Submit this same targetId and message again later to check whether a file was approved."
 }
 ```
 
 `requestId` identifies the pending request. Tell the user to open
-**Settings → Workspace requests** in the gateway dashboard and pick the
-file there.
+**Requests** in the gateway dashboard (the bell in the top bar; **See all**
+opens the full list) and pick the file there.
 
 ## Checking again (polling)
 

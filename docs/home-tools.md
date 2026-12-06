@@ -10,10 +10,11 @@ entity IDs, filesystem paths, or device credentials to these tools.
    find its IPP queue URL. For a NAS, mount the folder on the gateway first.
 2. Create an agent under **Agents**. **Can view** (`viewer`) can read;
    **Can control** (`operator`) can also run writes allowed by the agent.
-3. Open **Settings › Advanced › Home access** and add targets and grants. The
-   editor shows active key IDs and paired Android device IDs. Use a key's ID,
-   not its bearer token. Reload the saved configuration after adding a key or
-   pairing a device.
+3. Add each target under **Devices › Add Device**, then open the agent and
+   tick it in that agent's **Access** (narrow it to specific tools there if
+   needed). Power users can edit the same targets and grants as JSON in
+   **Settings › Advanced**; that editor lists active key IDs and paired
+   Android and desktop IDs. Use a key's ID, not its bearer token.
 
 The configuration is opt-in. A tool must be enabled, allowed by the key's
 ordinary tool scope and role, and granted for the target. An existing key

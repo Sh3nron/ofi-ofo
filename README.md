@@ -57,8 +57,9 @@ shell. Run it on a trusted LAN and treat its keys like passwords.
 
 ## What you can connect
 
-OFI OFO ships **55 built-in tools**. The dashboard manages devices, keys,
-tool switches, per-target grants, and the audit log. The
+OFI OFO ships **55 built-in tools**. The dashboard manages devices, agents
+and what each one can reach, tool switches, file requests, and the activity
+log. The
 [full tool list](docs/operations.md#tools) is the reference.
 
 | Device or service | What an agent can do |
@@ -77,35 +78,78 @@ approved NAS mount.
 
 ## Dashboard
 
-The dashboard is a React app served by the gateway at
-`http://<gateway-ip>:7420/`. It has six areas:
+The dashboard is served by the gateway at `http://<gateway-ip>:7420/`. Open
+it once after installing and it walks you through the rest.
 
-- **Overview** — the most-used devices with 24-hour sparklines, activity by
-  device, a Get set up or Remote access card, calls over time, and the agents
-  used most recently.
-- **Agents** — create an agent, then open it to change Access, replace its key
-  or revoke it.
-- **Devices** — paired phones, Home Assistant and other targets; open one to
-  pair, test or change per-device grants.
-- **Requests** — pending file requests from agents, collected by the bell in
-  the top bar.
-- **Activity** — the audit log, with filters and export.
-- **Settings** — General (address, Appearance), Remote access (the tunnel and
-  public MCP URL), Tools, Account (password and signed-in sessions) and
-  Advanced (Home access, SSH access, raw JSON).
+**First run.** Create the owner account (on the gateway itself the setup code
+is filled in for you; from another device, paste the code from
+`ofi-ofo setup-token`). The Overview then shows **Get set up**: add a device,
+create an agent, connect it. Each step does the real thing and ticks itself
+off when it happens; you can skip it and reopen it later from the account
+menu.
 
-**Agents and Access.** An Agent is one MCP client identity with its own
-`ofo_…` key, shown once when it is created. Its Access has two levels:
-**Can view** (read-only tools) and **Can control** (read and write). Within
-that level, each tool can be switched off, and per-target grants decide which
-devices, rooms, servers or workspaces the agent may touch. Revoking the key
-ends its access immediately; roles and grants never widen it later.
+**Adding an agent.** **New Agent** is one short sheet: name it, choose
+**Can view** or **Can control**, and tick the devices it may use (new agents
+start with view-only and nothing ticked). The last step shows the `ofo_…` key
+once, with ready-to-paste configs for common MCP clients, and turns green when
+the agent makes its first call.
 
-**Themes.** Violet (the default) and Neutral, each with light and dark
-variants. Light or dark follows the operating system; choose the palette under
-**Settings › General › Appearance** and this browser remembers it. Reduced
-motion, reduced transparency and increased contrast preferences are honored in
-both palettes.
+<table>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/get-set-up-dark.png"><img src="docs/assets/screens/get-set-up.png" alt="First run: the Overview with the Get set up card (add a device, create an agent, connect it) and empty states that each offer a next step." width="470"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/new-agent-access-dark.png"><img src="docs/assets/screens/new-agent-access.png" alt="New Agent, Access step: Can view or Can control, a list of devices to tick, and a summary sentence of what the agent will be able to do." width="470"></picture></td>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/agent-ready-dark.png"><img src="docs/assets/screens/agent-ready.png" alt="Agent Ready: the one-time key with a Copy Key button, client config tabs, and a Connected confirmation after the agent's first call." width="470"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/agent-access-dark.png"><img src="docs/assets/screens/agent-access.png" alt="An agent's page: its Access (devices it can use), Can view or Can control, last-24-hour activity, and Replace Key and Revoke Key." width="470"></picture></td>
+  </tr>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/devices-requests-dark.png"><img src="docs/assets/screens/devices-requests.png" alt="Devices with live status, calls today and how many agents use each one, with the Requests popover open showing a file request with Deny and Allow Once." width="470"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/activity-dark.png"><img src="docs/assets/screens/activity.png" alt="Activity: filters for agent, device, result and time, calls over time, calls by device, and the list of calls." width="470"></picture></td>
+  </tr>
+</table>
+
+The six areas:
+
+- **Overview** — the most-used devices, activity by device, the Get set up or
+  Remote access card, calls over time, and recently used agents.
+- **Agents** — every agent with a plain summary of its access. Open one to
+  change its Access (before saving, the dashboard says what will stop
+  working), see its activity, replace its key, or revoke it. Reversible
+  changes offer Undo; revoking asks first.
+- **Devices** — phones, Home Assistant, computers over SSH, remote desktops,
+  printers, folders and more, each with status and the agents that can use
+  it. **Add Device** starts by asking what you are adding.
+- **Requests** — file requests from agents, approved or denied from the bell
+  in the top bar on any page.
+- **Activity** — every call, with filters that apply immediately, charts,
+  and CSV export.
+- **Settings** — General (dashboard address, Appearance), Remote access
+  (one switch for the public MCP URL), Tools (global switches), Account
+  (password and signed-in sessions), and Advanced (raw Home and SSH JSON for
+  power users).
+
+**Agents and Access.** An agent is one MCP client identity with its own
+`ofo_…` key, shown once when it is created. Its Access is a level —
+**Can view** (read-only tools) or **Can control** (read and write) — plus the
+devices it may use. Each device can be narrowed to specific tools or, for SSH,
+specific read, run and sudo actions. The dashboard turns those choices into
+the key's role, tool allowlist and per-target grants in one save. Revoking the
+key ends its access immediately.
+
+**Themes.** Two palettes, Violet (the default) and Neutral, each with light
+and dark variants. Light or dark follows the operating system; choose the
+palette under **Settings › General › Appearance** and this browser remembers
+it. Reduced motion, reduced transparency and increased contrast preferences
+are honored in every palette.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/overview-neutral-dark.png"><img src="docs/assets/screens/overview-neutral.png" alt="The Overview in the Neutral palette: graphite surfaces without the violet glow." width="640"></picture>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/settings-dark.png"><img src="docs/assets/screens/settings.png" alt="Settings › General: gateway details, the Violet or Neutral appearance choice, and who can open the dashboard." width="640"></picture>
+</p>
 
 ## Install
 

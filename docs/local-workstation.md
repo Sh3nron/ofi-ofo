@@ -4,7 +4,8 @@ OFI OFO's [home tools](home-tools.md) address equipment on the LAN
 through Home Assistant and similar adapters. The **local workstation** tools
 described here address a configured window, workspace, browser companion,
 photo source or Git checkout. A remote assistant gets a grant-scoped slice
-of the workstation. Configure targets and grants in **Settings › Advanced › Home access**;
+of the workstation. Add targets under **Devices › Add Device** and grant them in each
+agent's **Access** (or edit the JSON in **Settings › Advanced**);
 discovery via `home_list_devices` has its own grant and does not grant tool access.
 
 ## Architecture

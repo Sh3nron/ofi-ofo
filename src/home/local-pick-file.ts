@@ -15,7 +15,7 @@ const MAX_ID_LENGTH = 200
 const MAX_ARTIFACT_NAME_LENGTH = 255
 
 const WAITING_MESSAGE =
-  "Waiting for the owner to pick a file in Settings → Workspace requests. " +
+  "Waiting for the owner to pick a file under Requests in the dashboard. " +
   "Submit this same targetId and message again later to check whether a file was approved."
 
 function assertClosedInput(input: Record<string, unknown>): void {
@@ -116,8 +116,7 @@ function normalizePickResult(
  * No path, filename, origin or approval field is accepted, so a caller can
  * never reach an arbitrary file or approve its own request: the shared
  * gateway workspace service records a pending request, and only the
- * signed-in owner can approve it in the dashboard (Settings → Workspace
- * requests). This tool never blocks waiting for that decision — it returns
+ * signed-in owner can approve it in the dashboard (Requests). This tool never blocks waiting for that decision — it returns
  * the pending request immediately, and the caller polls by submitting the
  * exact same targetId and message again (the service de-duplicates the
  * pending request instead of creating a second one). An approved result
@@ -138,7 +137,7 @@ export const tool: ToolDefinition = {
     "try to supply a file path, file name, origin or any approval field: " +
     "none are accepted, and a caller can never approve its own request. " +
     "Only the signed-in owner can approve, in the dashboard under " +
-    "Settings → Workspace requests, by picking a file there. This call " +
+    "Requests, by picking a file there. This call " +
     "does not block: if no approved file is ready it immediately returns " +
     "{ targetId, status: \"waiting\", requestId, message }. To check " +
     "later, submit this tool again with the exact same targetId and " +

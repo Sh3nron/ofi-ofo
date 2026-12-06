@@ -5,8 +5,9 @@ Browse camera photo names on a paired Android device and copy selected originals
 - **Effect:** write (imports create workspace artifacts; browsing only lists names).
 - **Scope:** a workspace target granted for `android_import_photos`. The owner sets that target's optional `photoDeviceId` to the gateway ID of an existing paired Android device. The same workspace receives the artifacts.
 
-In **Settings → Home access**, use the exact ID shown under **Paired Android IDs**,
-not the ADB serial or display name. When changing a shared workspace's photo
+When adding the workspace in **Devices › Add Device**, choose the phone as its
+photo source. In the JSON editor (**Settings › Advanced**), use the exact ID
+listed under **Paired Android IDs**, not the ADB serial or display name. When changing a shared workspace's photo
 source, use a new target ID with explicit grants, or remove the grants on that
 target, save the changed binding, and grant access again explicitly.
 

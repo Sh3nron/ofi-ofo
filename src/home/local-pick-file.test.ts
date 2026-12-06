@@ -143,7 +143,7 @@ describe("local_pick_file registration", () => {
     expect(inputSchema.required).toEqual(["targetId", "message"])
     expect(inputSchema.additionalProperties).toBe(false)
 
-    expect(tool.description).toContain("Workspace requests")
+    expect(tool.description).toContain("under Requests")
     expect(tool.description).toContain("exact same targetId and message")
     expect(tool.description).toContain("can never approve its own request")
     expect(tool.description).toContain("no paths or origins")
@@ -178,7 +178,7 @@ describe("local_pick_file waiting and approved results", () => {
       status: "waiting",
       requestId: "req-42",
       message:
-        "Waiting for the owner to pick a file in Settings → Workspace requests. " +
+        "Waiting for the owner to pick a file under Requests in the dashboard. " +
         "Submit this same targetId and message again later to check whether a file was approved.",
     })
     expect(JSON.stringify(result)).not.toContain("secret.pdf")
