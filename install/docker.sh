@@ -183,12 +183,13 @@ resolves() {
 }
 
 check_health_once() {
+  local url="${HEALTH_URL:-http://127.0.0.1:7420/api/health}"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsS --max-time 3 http://127.0.0.1:7420/api/health >/dev/null 2>&1
+    curl -fsS --max-time 3 "$url" >/dev/null 2>&1
   elif command -v wget >/dev/null 2>&1; then
-    wget -q -O /dev/null http://127.0.0.1:7420/api/health >/dev/null 2>&1
+    wget -q -O /dev/null "$url" >/dev/null 2>&1
   else
-    run_docker exec "$CONTAINER_NAME" wget -q -O- http://127.0.0.1:7420/api/health >/dev/null 2>&1
+    run_docker exec "$CONTAINER_NAME" wget -q -O- "$url" >/dev/null 2>&1
   fi
 }
 
@@ -383,11 +384,13 @@ print_summary() {
   if [[ -z "$host_ip" ]]; then
     host_ip="127.0.0.1"
   fi
-  # A loopback-only dashboard is reached at 127.0.0.1, not the LAN address.
+  # A loopback-only or specific-address dashboard is reached at that address,
+  # not at whatever LAN address the host happens to have first.
   bind_address="$(run_root cat "${INSTALL_DIR}/.env" 2>/dev/null | awk -F= '$1 == "OFIOFO_BIND" { print $2; exit }' || true)"
-  if [[ "$bind_address" == "127."* || "$bind_address" == "localhost" ]]; then
-    host_ip="127.0.0.1"
-  fi
+  case "$bind_address" in
+    "" | 0.0.0.0 | "::" | "[::]") ;;
+    *) host_ip="$bind_address" ;;
+  esac
 
   setup_token_output="$(run_docker exec "$CONTAINER_NAME" node src/main.ts setup-token 2>/dev/null || true)"
   if [[ -z "$setup_token_output" ]]; then
@@ -487,6 +490,14 @@ main() {
   # network problem fails fast without changing the host.
   fetch_source
   write_compose_env
+
+  DASHBOARD_HOST="127.0.0.1"
+  DASHBOARD_BIND="$(run_root cat "${INSTALL_DIR}/.env" 2>/dev/null | awk -F= '$1 == "OFIOFO_BIND" { print $2; exit }' || true)"
+  case "$DASHBOARD_BIND" in
+    "" | 0.0.0.0 | "::" | "[::]") ;;
+    *) DASHBOARD_HOST="$DASHBOARD_BIND" ;;
+  esac
+  HEALTH_URL="http://${DASHBOARD_HOST}:7420/api/health"
 
   install_docker_if_missing
 

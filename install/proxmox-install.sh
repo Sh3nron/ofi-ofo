@@ -367,11 +367,45 @@ EOF
 
 # ── Start and verify ─────────────────────────────────────────────────────────
 
+# gateway_setting KEY DEFAULT — read a saved setting, falling back to the
+# environment file and then to the built-in default.
+gateway_setting() {
+  local key="$1"
+  local fallback="$2"
+  local value=""
+
+  if command -v jq >/dev/null 2>&1 && [[ -r "${DATA_DIR}/gateway.json" ]]; then
+    value="$(jq -r --arg key "$key" '.settings[$key] // empty' "${DATA_DIR}/gateway.json" 2>/dev/null || true)"
+  fi
+  if [[ -z "$value" && -r "$ENV_FILE" ]]; then
+    value="$(awk -F= -v key="OFIOFO_${key^^}" '$1 == key { print $2; exit }' "$ENV_FILE" 2>/dev/null || true)"
+  fi
+  if [[ -z "$value" ]]; then
+    value="$fallback"
+  fi
+  printf '%s' "$value"
+}
+
+# health_url — the dashboard listener's own URL. A wildcard bind is reached on
+# loopback; a specific bind must be dialled directly.
+health_url() {
+  local bind=""
+  local port=""
+  bind="$(gateway_setting bind 0.0.0.0)"
+  port="$(gateway_setting port 7420)"
+  case "$bind" in
+    "" | 0.0.0.0 | "::" | "[::]") bind="127.0.0.1" ;;
+  esac
+  printf 'http://%s:%s/api/health' "$bind" "$port"
+}
+
 wait_for_health() {
   local attempts="${1:-30}"
   local attempt
+  local url=""
+  url="$(health_url)"
   for ((attempt = 1; attempt <= attempts; attempt += 1)); do
-    if curl -fsS --max-time 2 http://127.0.0.1:7420/api/health >/dev/null 2>&1; then
+    if curl -fsS --max-time 2 "$url" >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
@@ -427,6 +461,13 @@ print_summary() {
     host_ip="127.0.0.1"
   fi
 
+  dashboard_bind="$(gateway_setting bind 0.0.0.0)"
+  dashboard_port="$(gateway_setting port 7420)"
+  case "$dashboard_bind" in
+    "" | 0.0.0.0 | "::" | "[::]") ;;
+    *) host_ip="$dashboard_bind" ;;
+  esac
+
   setup_token_output="$(su -s /bin/bash ofi -c "OFIOFO_DATA_DIR=${DATA_DIR} node ${INSTALL_DIR}/src/main.ts setup-token" || true)"
   if [[ -z "$setup_token_output" ]]; then
     setup_token_output="<run: su -s /bin/bash ofi -c 'OFIOFO_DATA_DIR=${DATA_DIR} node ${INSTALL_DIR}/src/main.ts setup-token'>"
@@ -438,7 +479,7 @@ print_summary() {
 
   printf '\n'
   msg_ok "OFI OFO is running (state: ${service_state:-unknown}, enabled: ${service_enabled:-unknown})."
-  printf '  Dashboard:   http://%s:7420\n' "$host_ip"
+  printf '  Dashboard:   http://%s:%s\n' "$host_ip" "$dashboard_port"
   printf '  Setup token: %s\n' "$setup_token_output"
   if [[ "$tunnel_enabled" == "true" ]]; then
     printf '\nOpenTunnel: enabled. The gateway is publishing its key-authenticated\n'
