@@ -13,8 +13,13 @@ import { useSessionInfo } from "@/lib/queries"
 import { queryClient } from "@/lib/query"
 import { toastError } from "@/components/toast"
 import { useAppChrome } from "./chrome-context"
-import { CommandPalette } from "./command-palette"
 import { DefaultRequestsBell } from "./default-bell"
+
+const CommandPalette = React.lazy(() =>
+  import("./command-palette").then((module) => ({
+    default: module.CommandPalette,
+  }))
+)
 
 // The Devices feature owns the Requests bell (popover with Allow/Deny).
 const RequestsBell = React.lazy(() =>
@@ -67,7 +72,7 @@ export function Brand() {
   )
 }
 
-function useActive(pathname: string, match: string[]) {
+function isActivePath(pathname: string, match: string[]) {
   return match.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   )
@@ -78,8 +83,23 @@ export function TopBar() {
   const navigate = useNavigate()
   const chrome = useAppChrome()
   const [paletteOpen, setPaletteOpen] = React.useState(false)
+  const navRef = React.useRef<HTMLElement | null>(null)
   const session = useSessionInfo()
   const initial = session.data?.username ? initials(session.data.username) : "O"
+
+  // On a narrow screen the pill nav scrolls sideways. Keep the selected item
+  // in view instead of leaving it clipped off the edge.
+  React.useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!active) return
+    const navRect = nav.getBoundingClientRect()
+    const rect = active.getBoundingClientRect()
+    const offset = rect.left - navRect.left - (nav.clientWidth - rect.width) / 2
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    nav.scrollTo({ left: nav.scrollLeft + offset, behavior: reduced ? "auto" : "smooth" })
+  }, [location.pathname])
 
   React.useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -112,18 +132,19 @@ export function TopBar() {
         <Brand />
 
         <nav
-          className="glass order-3 flex w-full gap-1 overflow-x-auto rounded-full p-1.5 lg:order-none lg:ml-2 lg:w-auto"
+          ref={navRef}
+          className="glass order-3 flex w-full min-w-0 gap-0.5 overflow-x-auto overscroll-x-contain rounded-full p-1 [scrollbar-width:none] sm:gap-1 sm:p-1.5 lg:order-none lg:ml-2 lg:w-auto [&::-webkit-scrollbar]:hidden"
           aria-label="Main"
         >
           {NAV.map((item) => {
-            const active = useActive(location.pathname, item.match)
+            const active = isActivePath(location.pathname, item.match)
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex-none rounded-full px-4 py-2 text-sm font-[550] whitespace-nowrap transition-colors",
+                  "flex-none rounded-full px-2 py-1.5 text-xs font-[550] whitespace-nowrap transition-colors sm:px-4 sm:py-2 sm:text-sm",
                   active
                     ? "bg-ink font-[650] text-background"
                     : "text-ink-2 hover:bg-ink/5 hover:text-ink"
@@ -219,7 +240,11 @@ export function TopBar() {
         </div>
       </header>
 
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      {paletteOpen ? (
+        <React.Suspense fallback={null}>
+          <CommandPalette open onOpenChange={setPaletteOpen} />
+        </React.Suspense>
+      ) : null}
     </>
   )
 }

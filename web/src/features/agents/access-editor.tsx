@@ -11,6 +11,7 @@ import {
   Button,
   Checkbox,
   IconTile,
+  ListRow,
   SegmentedControl,
   type SegmentedOption,
 } from "@/components"
@@ -278,45 +279,42 @@ function DeviceRow({
 
   return (
     <div className="border-t border-line first:border-t-0">
-      <div className="flex items-center gap-3 px-3.5 py-3 sm:px-4">
-        <Checkbox
-          checked={state.state}
-          disabled={disabled || !usable}
-          onCheckedChange={(checked) =>
-            onChange(toggleItem(draft, catalog, item.id, checked))
-          }
-          aria-label={`Allow ${item.name}`}
-        />
-        <IconTile icon={icon} tone={tone} size="sm" />
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={onToggleExpanded}
-          aria-expanded={expanded}
-          aria-controls={panelId}
-          className="min-w-0 flex-1 text-left"
-        >
-          <span className="block truncate font-[650] text-ink">
-            {item.name}
-          </span>
-          <span className="block truncate text-small text-ink-2">
-            {itemSubtitle(item, draft)}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onToggleExpanded}
-          aria-expanded={expanded}
-          aria-controls={panelId}
-          aria-label={`${expanded ? "Hide" : "Show"} tools for ${item.name}`}
-          className="grid size-8 flex-none place-items-center rounded-full text-ink-3 transition-colors hover:bg-ink/6 hover:text-ink"
-        >
-          <ChevronRight
-            className={cn("size-4 transition-transform", expanded && "rotate-90")}
-            aria-hidden
+      <ListRow
+        separated={false}
+        dense
+        leadingControl={
+          <Checkbox
+            checked={state.state}
+            disabled={disabled || !usable}
+            onCheckedChange={(checked) =>
+              onChange(toggleItem(draft, catalog, item.id, checked))
+            }
+            aria-label={`Allow ${item.name}`}
           />
-        </button>
-      </div>
+        }
+        leading={<IconTile icon={icon} tone={tone} size="sm" />}
+        title={item.name}
+        subtitle={itemSubtitle(item, draft)}
+        onClick={onToggleExpanded}
+        aria-expanded={expanded}
+        aria-label={`${expanded ? "Hide" : "Show"} tools for ${item.name}`}
+        chevron={false}
+        actions={
+          <button
+            type="button"
+            onClick={onToggleExpanded}
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            aria-label={`${expanded ? "Hide" : "Show"} tools for ${item.name}`}
+            className="grid size-8 flex-none place-items-center rounded-full text-ink-3 transition-colors hover:bg-ink/6 hover:text-ink"
+          >
+            <ChevronRight
+              className={cn("size-4 transition-transform", expanded && "rotate-90")}
+              aria-hidden
+            />
+          </button>
+        }
+      />
       {expanded ? (
         <ToolsPanel
           item={item}
@@ -434,11 +432,31 @@ function SshActionsPanel({
               {actions.map((action) => {
                 const checked = selection?.ssh?.[mode].includes(action.id) ?? false
                 return (
-                  <div
+                  <ListRow
                     key={action.id}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1 hover:bg-ink/4"
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("button")) return
+                    dense
+                    separated={false}
+                    leadingControl={
+                      <Checkbox
+                        checked={checked}
+                        disabled={locked || blockedByRole}
+                        onCheckedChange={(next) =>
+                          onChange(
+                            setSshAction(
+                              draft,
+                              catalog,
+                              item.id,
+                              mode,
+                              action.id,
+                              next
+                            )
+                          )
+                        }
+                        aria-label={`${action.id} (${SSH_MODE_LABEL[mode]}) for ${item.name}`}
+                      />
+                    }
+                    title={<span className="mono">{action.id}</span>}
+                    onClick={() => {
                       if (locked || blockedByRole) return
                       onChange(
                         setSshAction(
@@ -451,28 +469,9 @@ function SshActionsPanel({
                         )
                       )
                     }}
-                  >
-                    <Checkbox
-                      checked={checked}
-                      disabled={locked || blockedByRole}
-                      onCheckedChange={(next) =>
-                        onChange(
-                          setSshAction(
-                            draft,
-                            catalog,
-                            item.id,
-                            mode,
-                            action.id,
-                            next
-                          )
-                        )
-                      }
-                      aria-label={`${action.id} (${SSH_MODE_LABEL[mode]}) for ${item.name}`}
-                    />
-                    <span className="mono min-w-0 truncate text-ink-2">
-                      {action.id}
-                    </span>
-                  </div>
+                    disabled={locked || blockedByRole}
+                    chevron={false}
+                  />
                 )
               })}
             </div>
@@ -504,39 +503,40 @@ function ToolCheck({
   onToggle: (checked: boolean) => void
 }) {
   return (
-    <div
-      className="flex cursor-pointer items-start gap-3 rounded-lg px-1 py-1.5 hover:bg-ink/4"
-      onClick={(event) => {
-        if ((event.target as HTMLElement).closest("button")) return
-        if (disabled) return
-        onToggle(!checked)
-      }}
-    >
-      <div className="pt-0.5">
+    <ListRow
+      dense
+      separated={false}
+      leadingControl={
         <Checkbox
           checked={checked}
           disabled={disabled}
           onCheckedChange={onToggle}
           aria-label={ariaLabel}
         />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-[550] text-ink">{tool.title}</span>
+      }
+      onClick={() => {
+        if (!disabled) onToggle(!checked)
+      }}
+      disabled={disabled}
+      chevron={false}
+      title={
+        <span className="flex flex-wrap items-center gap-2">
+          {tool.title}
           {tool.effect === "write" ? (
             <span className="rounded-full bg-warn-bg px-2 py-0.5 text-caption font-semibold text-warn-ink">
               Changes things
             </span>
           ) : null}
-        </div>
-        <p className="text-caption text-ink-2">{tool.description}</p>
-        {blockedByRole ? (
-          <p className="text-caption text-warn-ink">
-            Can view can't use this. Choose Can control to allow it.
-          </p>
-        ) : null}
-      </div>
-    </div>
+        </span>
+      }
+      subtitle={tool.description}
+    >
+      {blockedByRole ? (
+        <p className="text-caption text-warn-ink">
+          Can view can't use this. Choose Can control to allow it.
+        </p>
+      ) : null}
+    </ListRow>
   )
 }
 
@@ -580,11 +580,23 @@ function FineTune({
                 const isDisabled =
                   disabled || blockedByRole || state.selectedItems === 0
                 return (
-                  <div
+                  <ListRow
                     key={tool.name}
-                    className="flex items-start gap-3 rounded-lg px-1 py-1 hover:bg-ink/4"
-                    onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("button")) return
+                    dense
+                    separated={false}
+                    leadingControl={
+                      <Checkbox
+                        checked={state.state}
+                        disabled={isDisabled}
+                        onCheckedChange={(checked) =>
+                          onChange(
+                            setGroupTool(draft, catalog, tool, itemIds, checked)
+                          )
+                        }
+                        aria-label={`${tool.title} for ${group.type}`}
+                      />
+                    }
+                    onClick={() => {
                       if (isDisabled) return
                       onChange(
                         setGroupTool(
@@ -596,36 +608,26 @@ function FineTune({
                         )
                       )
                     }}
-                  >
-                    <div className="pt-0.5">
-                      <Checkbox
-                        checked={state.state}
-                        disabled={isDisabled}
-                        onCheckedChange={(checked) =>
-                          onChange(
-                            setGroupTool(draft, catalog, tool, itemIds, checked)
-                          )
-                        }
-                        aria-label={`${tool.title} for ${group.type}`}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-[550] text-ink">{tool.title}</span>
+                    disabled={isDisabled}
+                    chevron={false}
+                    title={
+                      <span className="flex flex-wrap items-center gap-2">
+                        {tool.title}
                         {tool.effect === "write" ? (
                           <span className="rounded-full bg-warn-bg px-2 py-0.5 text-caption font-semibold text-warn-ink">
                             Changes things
                           </span>
                         ) : null}
-                      </div>
-                      <p className="text-caption text-ink-2">{tool.description}</p>
-                      {blockedByRole ? (
-                        <p className="text-caption text-warn-ink">
-                          Can view can't use this. Choose Can control to allow it.
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
+                      </span>
+                    }
+                    subtitle={tool.description}
+                  >
+                    {blockedByRole ? (
+                      <p className="text-caption text-warn-ink">
+                        Can view can't use this. Choose Can control to allow it.
+                      </p>
+                    ) : null}
+                  </ListRow>
                 )
               })}
             </div>

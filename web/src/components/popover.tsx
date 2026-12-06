@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/popover"
 
 const panel = cva(
-  "popover-panel z-50 flex max-h-[min(70vh,560px)] flex-col gap-3 overflow-y-auto rounded-3xl p-4 text-sm text-ink outline-none",
+  "popover-panel z-50 flex max-h-[min(70vh,560px)] max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto rounded-3xl p-4 text-sm text-ink outline-none",
   {
     variants: {
       width: { sm: "w-64", md: "w-80", lg: "w-[400px]" },

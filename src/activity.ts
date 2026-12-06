@@ -21,6 +21,8 @@ export interface ActivityStatsQuery {
   range: ActivityRange
   keyId?: string
   item?: string
+  /** Limit every total, bucket and breakdown to succeeded or failed calls. */
+  ok?: boolean
 }
 
 export interface ActivityContext {
@@ -69,7 +71,9 @@ export function parseAuditLine(line: string): AuditEntry | null {
   const keyId = shortString(record.keyId, 100)
   const item = shortString(record.item, 120)
   const error = shortString(record.error, 300)
+  const id = shortString(record.id, 100)
   return {
+    ...(id !== undefined ? { id } : {}),
     at,
     tool,
     effect,
@@ -259,6 +263,7 @@ export async function computeActivityStats(
   const filter: AuditQuery = {
     ...(query.keyId ? { keyId: query.keyId } : {}),
     ...(query.item ? { item: query.item } : {}),
+    ...(query.ok !== undefined ? { ok: query.ok } : {}),
   }
   let earliest: number | undefined
   if (query.range === "all") {
@@ -340,6 +345,7 @@ export async function cachedActivityStats(
     query.range,
     query.keyId ?? "",
     query.item ?? "",
+    query.ok === undefined ? "" : query.ok ? "ok" : "error",
     Math.floor(now / 60_000),
   ])
   const home = JSON.stringify(context.home)

@@ -43,5 +43,32 @@ export default defineConfig({
     outDir: process.env.OFO_WEB_OUT_DIR ?? "../src/web",
     emptyOutDir: true,
     sourcemap: false,
+    // Rolldown (Vite 8) manual vendor chunks. Lazy routes already split the
+    // screens; these groups keep the shared vendor code in cacheable chunks
+    // instead of one >500 kB entry chunk.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "react",
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+            {
+              name: "router-query",
+              test: /node_modules[\\/](react-router|@tanstack|@remix-run)[\\/]/,
+            },
+            {
+              name: "charts",
+              test: /node_modules[\\/](d3-[^\\/]+|@visx|motion|framer-motion|@number-flow)[\\/]/,
+            },
+            {
+              name: "ui",
+              test: /node_modules[\\/](radix-ui|@radix-ui|sonner|cmdk|lucide-react|class-variance-authority|clsx|tailwind-merge)[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
 })

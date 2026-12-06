@@ -26,6 +26,7 @@ import {
 } from "@/components"
 import { api } from "@/lib/api"
 import { formatNumber, relativeTime } from "@/lib/format"
+import { connectionLabel, useToolTitles } from "@/lib/tool-labels"
 import {
   deviceKeys,
   useAgentKeys,
@@ -126,6 +127,7 @@ function DeviceDetail({ row }: { row: DeviceSummaryRow }) {
   const desktop = useDesktopDevices(row.detailType === "desktop")
   const keys = useAgentKeys()
   const live = useLiveDeviceStatus()
+  const toolTitles = useToolTitles()
   const [removeOpen, setRemoveOpen] = React.useState(false)
   const [removing, setRemoving] = React.useState(false)
 
@@ -354,9 +356,9 @@ function DeviceDetail({ row }: { row: DeviceSummaryRow }) {
                 <ListGroup label="Recent activity">
                   {activity.entries.map((entry) => (
                     <ListRow
-                      key={`${entry.at}-${entry.tool}-${entry.caller}-${entry.ok}`}
-                      title={<span className="mono">{entry.tool}</span>}
-                      subtitle={`${entry.caller} · ${relativeTime(entry.at)} · ${entry.via}`}
+                      key={entry.id ?? `${entry.at}-${entry.tool}-${entry.caller}-${entry.ok}`}
+                      title={toolTitles.label(entry.tool)}
+                      subtitle={`${entry.caller} · ${relativeTime(entry.at)} · ${connectionLabel(entry.via)}`}
                       leading={
                         <IconTile
                           icon={ShieldCheck}

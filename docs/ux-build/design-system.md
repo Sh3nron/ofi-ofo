@@ -251,15 +251,26 @@ Accessible `radiogroup`: arrow keys/Home/End move selection.
 ```ts
 <ListGroup label="Devices">
   <ListRow
-    title subtitle leading trailing
+    title subtitle
+    leading={<IconTile … />}
+    leadingControl={<Checkbox … />}   // sibling, never nested in the row target
+    trailing={<StatusPill … />}        // passive meta
+    actions={<Button … />}             // row actions, outside the target
     to="/devices/123" | onClick={…}
-    chevron? selected? disabled?
+    chevron? selected? disabled? dense? separated?
+    aria-expanded? aria-label?
   />
 </ListGroup>
 ```
 
 - **Do** keep rows scannable: name + one plain-language summary + status/usage.
-- **Don't** nest a second interactive control inside `trailing`; rows are one target.
+- **Do** put a Checkbox in `leadingControl` and row actions in `actions`; the
+  component renders them as siblings of the real link/button target, so no
+  interactive element is nested inside another.
+- **Don't** nest a second interactive control inside `trailing`; that slot is
+  for passive text and pills only.
+- `dense` tightens a checklist row inside a card; `separated={false}` removes
+  the hairline for rows inside an expanded panel.
 
 ### Checkbox
 
@@ -270,6 +281,43 @@ Accessible `radiogroup`: arrow keys/Home/End move selection.
 - **Do** use `"indeterminate"` for “some items in this group are selected”.
 - **Don't** use a checkbox for an immediate destructive action.
 
+### Switch
+
+```ts
+<Switch
+  checked onCheckedChange
+  label? description?          // label renders the full settings-row variant
+  aria-label?                  // required for the bare control
+  disabled? size="sm" | "default"
+/>
+```
+
+- **Do** use `label` + `description` for a settings row (Remote access); use the
+  bare form with `aria-label` in a compact list row (Tools) and keep a visible
+  On/Off word next to it.
+- **Don't** rely on the thumb position alone for a destructive state; phrase the
+  consequence near the switch.
+- The control uses Radix's `data-state` and semantic tokens; checked moves the
+  thumb and fills the track with `--accent`.
+
+### Tabs
+
+```ts
+<Tabs
+  idBase="agent"                 // tabId()/tabPanelId() prefix
+  aria-label="Agent sections"
+  tabs={[{ value, label, icon?, disabled? }]}
+  value onValueChange
+/>
+<TabPanel idBase="agent" value="access" active={tab === "access"}>…</TabPanel>
+```
+
+- **Do** use for related views of one object (agent Access / Activity / Key) and
+  for client configuration choices in the connect panel.
+- **Don't** use Tabs for top-level navigation; that is the pill nav.
+- Underline style from the mockup. ARIA tabs pattern: one tab stop,
+  ArrowLeft/Right/Up/Down and Home/End move selection and focus.
+
 ### Field / FieldGroup / Input / Textarea
 
 ```ts
@@ -277,19 +325,29 @@ Accessible `radiogroup`: arrow keys/Home/End move selection.
 <FieldGroup label hint error optional>{control}</FieldGroup>
 <Input size="md" | "sm" invalid />
 <Textarea invalid />
+<FileField
+  label file onFileChange
+  accept? chooseLabel? replaceLabel? emptyLabel? hint? error? disabled?
+/>
 ```
 
 - **Do** write errors as a fix, next to the field (“Run ofi-ofo setup-token for a new one.”).
+- **Do** use `FileField` for every file picker (SSH private key, Requests upload,
+  Advanced credential import); it shows the chosen file name and hint/error.
 - **Don't** put validation only in a toast.
 
 ### CopyField / CodeBlock
 
 ```ts
-<CopyField value displayValue? label? copyLabel? onCopied? />
+<CopyField value displayValue? label? copyLabel? copyVariant? onCopied? />
 <CodeBlock code label? language? copyLabel? />
+copyText(value): Promise<boolean>
 ```
 
 - **Do** confirm in place (“Copied”) with `aria-live`.
+- **Do** use `copyVariant="primary"` for the one-time agent key.
+- **Do** import `copyText` from `@/components` instead of writing a local
+  clipboard helper (works with `navigator.clipboard` and the textarea fallback).
 - **Don't** show a secret twice; one-time keys use a masked `CopyField`.
 
 ### Sheet
@@ -300,13 +358,18 @@ Accessible `radiogroup`: arrow keys/Home/End move selection.
   steps? currentStep?
   leading="cancel" | "back" | "none" onBack?
   doneLabel? onDone? doneDisabled? doneLoading?
-  leadingSlot? trailingSlot? footer?
+  leadingSlot? trailingSlot? footer? stickyFooter?
   size="sm" | "md" | "lg"
 />
+<SheetActions>…</SheetActions>
 ```
 
 Centered modal with `Cancel/Back · title · Done` header and thin step indicator.
-- **Do** keep one sheet open at a time, one path, three short steps max.
+The body always scrolls inside the panel.
+- **Do** pass `stickyFooter` when `footer` holds the primary action (New Agent):
+  the body scrolls and the button stays visible with any number of devices.
+- **Do** wrap a form's submit button in `SheetActions` when the form itself owns
+  the action (Add Device); it stays pinned at the bottom of the scrolling body.
 - **Don't** stack a second sheet; drill in inline or navigate to a page.
 
 ### ConfirmDialog
@@ -342,6 +405,8 @@ toastError("Couldn't add the device.", "Check the address and try again.")
 ```
 
 - **Do** spell out the consequence before saving; hides at `changes = 0`.
+- **Do** drop it into a normal page card: the bar is fixed above the viewport
+  bottom, so it works without giving the card its own scroll area.
 - **Don't** use a modal for unsaved changes; the sticky bar is the pattern.
 
 ### EmptyState
@@ -371,6 +436,8 @@ toastError("Couldn't add the device.", "Check the address and try again.")
 ```
 
 - **Do** use for the Requests bell and small filters.
+- **Do** rely on the built-in `max-width: calc(100vw - 2rem)`; features do not
+  clamp popover widths themselves.
 - **Don't** put complex multi-step flows in a popover.
 
 ---
@@ -440,9 +507,18 @@ No other chart library and no hand-drawn SVG charts. Theme through chart tokens.
 
 ## 5. App shell and routing
 
+- `app/routes.tsx` creates a **data router** (`createBrowserRouter` +
+  `RouterProvider`) so `useBlocker` can guard unsaved edits on browser
+  Back/Forward. Every screen is still a lazy route, and `AuthGate` wraps the
+  route tree (it needs the router context for `useLocation`).
+- The agent Access editor uses `useBlocker` (path changes only, so switching
+  its tabs is not blocked) plus `beforeunload`, and shows the shared
+  `ConfirmDialog`.
 - `TopBar`: logo, glass pill nav (`Overview · Agents · Devices · Activity · Settings`),
   ⌘K search, Requests bell with badge slot, account menu (Setup guide / Settings /
   Account / Sign Out). Active nav fills with `ink` (white in dark, near-black in light).
+  On narrow screens the pill nav is one horizontally scrollable row (no clipped
+  items) and scrolls the selected item into view when the route changes.
 - The bell defaults to a link with the pending-request count. A feature can replace it:
 
 ```tsx
@@ -494,6 +570,11 @@ From `@/lib`:
   for `audit`, `status`, `tunnel`, `requests`, `keys`, `hello`.
 - `useEventSubscription(type, handler)` — component-scoped typed subscription.
 - `useTheme()` / `setTheme()` — palette choice (see §1).
+- `useToolTitles()`, `toolLabel(name, titles)`, `connectionLabel(via)` in
+  `lib/tool-labels.ts` — plain-language tool names from `/api/tools` (shared
+  cache with Settings) and “Remote” / “This network” for where a call came
+  from. Every surface that lists Activity (Activity, device detail, agent
+  detail) uses these; no raw `adb_screenshot` or `cloud`/`local` in copy.
 - Formatters: `relativeTime`, `formatNumber`, `formatBytes`, `formatPercent`,
   `percentChange`, `changeDirection`, `formatDate`, `formatTime`, `formatDuration`,
   `countLabel`, `pluralize`, `initials`.

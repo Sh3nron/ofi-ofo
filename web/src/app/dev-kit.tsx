@@ -27,6 +27,7 @@ import {
   EmptyState,
   Field,
   FieldGroup,
+  FileField,
   IconTile,
   ListGroup,
   ListRow,
@@ -43,6 +44,9 @@ import {
   SkeletonStats,
   Sparkline,
   StatusPill,
+  Switch,
+  TabPanel,
+  Tabs,
   Textarea,
   toast,
   toastError,
@@ -104,6 +108,9 @@ export default function DevKit() {
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [confirmOpen, setConfirmOpen] = React.useState(false)
   const [saved, setSaved] = React.useState(false)
+  const [kitTab, setKitTab] = React.useState<"access" | "activity">("access")
+  const [kitSwitch, setKitSwitch] = React.useState(true)
+  const [kitFile, setKitFile] = React.useState<File | null>(null)
 
   const selected = PALETTES.find((entry) => entry.value === palette) ?? PALETTES[0]!
 
@@ -256,6 +263,55 @@ export default function DevKit() {
                 ]}
                 value={perm}
                 onValueChange={setPerm}
+              />
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Tabs, switches and files"
+              subtitle="Underline tabs, settings-row switch, shared file picker"
+            />
+            <div className="mt-4">
+              <Tabs
+                idBase="kit"
+                aria-label="Kit sections"
+                tabs={[
+                  { value: "access", label: "Access" },
+                  { value: "activity", label: "Activity" },
+                ]}
+                value={kitTab}
+                onValueChange={setKitTab}
+              />
+              <TabPanel
+                idBase="kit"
+                value={kitTab}
+                active
+                className="mt-3 text-small text-ink-2"
+              >
+                {kitTab === "access"
+                  ? "Pick the devices this agent can reach."
+                  : "Calls appear here as they happen."}
+              </TabPanel>
+            </div>
+            <div className="mt-4 space-y-4">
+              <Switch
+                checked={kitSwitch}
+                onCheckedChange={setKitSwitch}
+                label="Remote access"
+                description="Only the MCP endpoint is published."
+              />
+              <Switch
+                checked={!kitSwitch}
+                onCheckedChange={(next) => setKitSwitch(!next)}
+                aria-label="Compact switch"
+                size="sm"
+              />
+              <FileField
+                label="Private key"
+                file={kitFile}
+                onFileChange={setKitFile}
+                hint="The chosen file name appears here."
               />
             </div>
           </Card>

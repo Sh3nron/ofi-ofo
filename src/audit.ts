@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import {
   appendFileSync,
   closeSync,
@@ -72,6 +73,9 @@ export class AuditLog {
   }
 
   append(entry: AuditEntry): void {
+    // New entries get a stable id for live de-duplication. Older entries read
+    // from disk simply keep working without one.
+    if (!entry.id) entry.id = `aud_${randomUUID()}`
     this.#version += 1
     this.#entries.push(entry)
     if (this.#entries.length > MEMORY_LIMIT) {

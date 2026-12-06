@@ -12,11 +12,13 @@ import {
   Button,
   Field,
   FieldGroup,
+  FileField,
   IconTile,
   ListGroup,
   ListRow,
   SegmentedControl,
   Sheet,
+  SheetActions,
   StatusPill,
   toastSuccess,
 } from "@/components"
@@ -488,9 +490,11 @@ function AndroidForm({
 
       {formError ? <FormProblem message={formError} /> : null}
 
-      <Button type="submit" size="lg" variant="primary" className="mt-2 w-full" loading={busy}>
-        {pairing === "yes" ? "Pair Device" : "Add Device"}
-      </Button>
+      <SheetActions>
+        <Button type="submit" size="lg" variant="primary" className="w-full" loading={busy}>
+          {pairing === "yes" ? "Pair Device" : "Add Device"}
+        </Button>
+      </SheetActions>
     </form>
   )
 }
@@ -642,9 +646,11 @@ function HomeAssistantForm({
 
       {formError ? <FormProblem message={formError} /> : null}
 
-      <Button type="submit" size="lg" variant="primary" className="mt-2 w-full" loading={busy}>
-        Add Home Assistant
-      </Button>
+      <SheetActions>
+        <Button type="submit" size="lg" variant="primary" className="w-full" loading={busy}>
+          Add Home Assistant
+        </Button>
+      </SheetActions>
     </form>
   )
 }
@@ -668,8 +674,7 @@ function SshForm({
   const [errors, setErrors] = React.useState<Record<string, string>>({})
   const [formError, setFormError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
-  const [keyFileName, setKeyFileName] = React.useState<string | null>(null)
-  const fileRef = React.useRef<HTMLInputElement>(null)
+  const [keyFile, setKeyFile] = React.useState<File | null>(null)
 
   function validate(): Record<string, string> {
     const next: Record<string, string> = {}
@@ -695,10 +700,9 @@ function SshForm({
     if (actionPath.trim() && !isAbsolutePath(actionPath.trim())) {
       next.actionPath = "Use a full path like /usr/bin/uptime."
     }
-    if (fileRef.current?.files?.[0] === undefined) {
+    if (!keyFile) {
       next.privateKey = "Choose the private key for this login."
-    }
-    return next
+    }    return next
   }
 
   async function submit(event: React.FormEvent) {
@@ -755,7 +759,7 @@ function SshForm({
         revision: ssh.revision,
         config,
       })
-      const file = fileRef.current?.files?.[0]
+      const file = keyFile
       if (!file) throw new Error("Choose the private key for this login.")
       const privateKey = await file.text()
       try {
@@ -859,41 +863,30 @@ function SshForm({
         hint="An absolute path. Add more commands later under Settings › Advanced."
         autoComplete="off"
       />
-      <FieldGroup
+      <FileField
         label="Private key"
+        accept=".pem,.key,text/plain"
+        file={keyFile}
+        onFileChange={(next) => {
+          setKeyFile(next)
+          setErrors((current) => {
+            if (!current.privateKey) return current
+            const copy = { ...current }
+            delete copy.privateKey
+            return copy
+          })
+        }}
         hint="An OpenSSH Ed25519 private key. It is stored in the credential vault."
         error={errors.privateKey}
-      >
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".pem,.key,text/plain"
-          className="sr-only"
-          aria-label="Private key file"
-          onChange={(event) =>
-            setKeyFileName(event.target.files?.[0]?.name ?? null)
-          }
-        />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => fileRef.current?.click()}
-          >
-            {keyFileName ? "Choose Another Key…" : "Choose Key File…"}
-          </Button>
-          <span className="min-w-0 truncate text-caption text-ink-2">
-            {keyFileName ?? "No file chosen"}
-          </span>
-        </div>
-      </FieldGroup>
+      />
 
       {formError ? <FormProblem message={formError} /> : null}
 
-      <Button type="submit" size="lg" variant="primary" className="mt-2 w-full" loading={busy}>
-        Add Computer
-      </Button>
+      <SheetActions>
+        <Button type="submit" size="lg" variant="primary" className="w-full" loading={busy}>
+          Add Computer
+        </Button>
+      </SheetActions>
     </form>
   )
 }
@@ -951,9 +944,11 @@ function RemoteDesktopForm({
         hint="You will get a one-time pairing code for the companion app."
       />
       {formError ? <FormProblem message={formError} /> : null}
-      <Button type="submit" size="lg" variant="primary" className="mt-2 w-full" loading={busy}>
-        Get Pairing Code
-      </Button>
+      <SheetActions>
+        <Button type="submit" size="lg" variant="primary" className="w-full" loading={busy}>
+          Get Pairing Code
+        </Button>
+      </SheetActions>
     </form>
   )
 }

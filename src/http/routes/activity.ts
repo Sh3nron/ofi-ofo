@@ -58,6 +58,12 @@ export const activityRoutes: Route[] = [
       if (keyId === null) return fail("Invalid keyId filter.")
       const item = shortParam(ctx.url.searchParams.get("item"), 120)
       if (item === null) return fail("Invalid item filter.")
+      const okParam = ctx.url.searchParams.get("ok")
+      const ok =
+        okParam === "true" ? true : okParam === "false" ? false : undefined
+      if (okParam !== null && okParam !== "" && ok === undefined) {
+        return fail("ok must be true or false.")
+      }
       const stats = await cachedActivityStats(
         ctx.app.audit.path,
         {
@@ -69,6 +75,7 @@ export const activityRoutes: Route[] = [
           range: rangeParam as ActivityRange,
           ...(keyId ? { keyId } : {}),
           ...(item ? { item } : {}),
+          ...(ok !== undefined ? { ok } : {}),
         },
         ctx.app.audit.version
       )

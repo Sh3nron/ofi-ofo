@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest"
+import { parseAuditLine } from "../../activity.ts"
 import type { AuditEntry } from "../../types.ts"
 import { startTestGateway, type TestGateway } from "./test-gateway.ts"
 
@@ -64,6 +65,30 @@ describe("activity stats", () => {
     expect(android.json.total).toBe(1)
     expect(android.json.byItem).toEqual([{ id: "android:dev_1", name: "Phone", calls: 1 }])
 
+    const failed = await gw.call("/api/activity/stats?range=24h&ok=false")
+    expect(failed.json.total).toBe(1)
+    expect(failed.json.errors).toBe(1)
+    expect(failed.json.byTool).toEqual([
+      { tool: "printer_submit_job", calls: 1 },
+    ])
+    expect(failed.json.byItem).toEqual([
+      { id: "home:printer", name: "Office printer", calls: 1 },
+    ])
+    expect(
+      failed.json.buckets.reduce(
+        (sum: number, bucket: { calls: number }) => sum + bucket.calls,
+        0
+      )
+    ).toBe(1)
+
+    const succeeded = await gw.call("/api/activity/stats?range=24h&ok=true")
+    expect(succeeded.json.total).toBe(2)
+    expect(succeeded.json.errors).toBe(0)
+    expect(succeeded.json.byTool).toHaveLength(2)
+    expect((await gw.call("/api/activity/stats?range=24h&ok=nope")).status).toBe(
+      400
+    )
+
     for (const [range, length] of [["7d", 28], ["30d", 30]] as const) {
       const result = await gw.call(`/api/activity/stats?range=${range}`)
       expect(result.json.buckets).toHaveLength(length)
@@ -91,6 +116,10 @@ describe("activity list and export", () => {
     expect(first.status).toBe(200)
     expect(first.json.entries).toHaveLength(100)
     expect(first.json.entries[0].at).toBe(now + 1000)
+    expect(first.json.entries[0].id).toMatch(/^aud_/)
+    expect(
+      new Set(first.json.entries.map((item: AuditEntry) => item.id)).size
+    ).toBe(100)
     const cursor = first.json.nextBefore
     expect(cursor).toBe(first.json.entries.at(-1).at)
 
@@ -124,5 +153,36 @@ describe("activity list and export", () => {
     expect(csv.text).toContain("adb_status")
 
     expect((await gw.call("/api/audit?before=nope")).status).toBe(400)
+  })
+
+  it("keeps old entries without an id readable", () => {
+    const legacy = parseAuditLine(
+      JSON.stringify({
+        at: 10,
+        tool: "system_info",
+        effect: "read",
+        via: "local",
+        caller: "Old entry",
+        ok: true,
+        durationMs: 1,
+      })
+    )
+    expect(legacy).toBeTruthy()
+    expect(legacy?.id).toBeUndefined()
+    expect(legacy?.tool).toBe("system_info")
+
+    const modern = parseAuditLine(
+      JSON.stringify({
+        id: "aud_example",
+        at: 11,
+        tool: "adb_status",
+        effect: "read",
+        via: "cloud",
+        caller: "New entry",
+        ok: true,
+        durationMs: 2,
+      })
+    )
+    expect(modern?.id).toBe("aud_example")
   })
 })

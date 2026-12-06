@@ -20,6 +20,7 @@ import {
 import { api } from "@/lib/api"
 import { useEventSubscription, type AuditEvent } from "@/lib/events"
 import { countLabel, formatNumber, percentChange, changeDirection, relativeTime } from "@/lib/format"
+import { toolLabel, toolTitleMap } from "@/lib/tool-labels"
 import {
   exportActivityCsv,
   useAccessCatalog,
@@ -61,6 +62,7 @@ const CHART_DOT = [
 function toEntry(event: AuditEvent): AuditEntry | null {
   if (typeof event.at !== "number" || typeof event.tool !== "string") return null
   return {
+    ...(typeof event.id === "string" ? { id: event.id } : {}),
     at: event.at,
     tool: event.tool,
     effect: event.effect === "write" ? "write" : "read",
@@ -204,6 +206,13 @@ export function ActivityPage() {
     ? `${countLabel(stats.total, "call")} · ${countLabel(stats.errors, "error")}${comparisonText}`
     : undefined
 
+  const resultLabel =
+    filters.result === "failed"
+      ? "Failed"
+      : filters.result === "succeeded"
+        ? "Succeeded"
+        : null
+
   const ringSegments = React.useMemo(() => {
     const items = stats?.byItem ?? []
     const top = items.slice(0, 6)
@@ -212,10 +221,10 @@ export function ActivityPage() {
   }, [stats?.byItem])
 
   const topTools = React.useMemo(() => {
-    const tools = toolsQuery.data?.tools ?? []
+    const titles = toolTitleMap(toolsQuery.data?.tools)
     return (stats?.byTool ?? []).slice(0, 5).map((entry) => ({
       ...entry,
-      title: tools.find((tool) => tool.name === entry.tool)?.title ?? entry.tool.replaceAll("_", " "),
+      title: toolLabel(entry.tool, titles),
     }))
   }, [stats?.byTool, toolsQuery.data])
 
@@ -283,18 +292,21 @@ export function ActivityPage() {
         ) : null}
 
         {filters.result ? (
-          <p className="-mt-3 text-caption text-ink-3">
-            The chart and device breakdown include every result for the chosen agent, device and
-            time. The list below shows {filters.result === "failed" ? "failed" : "succeeded"} calls
-            only.
+          <p className="-mt-3 text-caption text-ink-3" aria-live="polite">
+            The chart, device breakdown and totals now show {resultLabel?.toLowerCase()} calls
+            only, like the list below.
           </p>
         ) : null}
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           <Card className="flex flex-col lg:col-span-2">
             <CardHeader
-              title="Calls over time"
-              subtitle={RANGE_LABELS[filters.range]}
+              title={resultLabel ? `${resultLabel} calls over time` : "Calls over time"}
+              subtitle={
+                resultLabel
+                  ? `${RANGE_LABELS[filters.range]} · ${resultLabel} only`
+                  : RANGE_LABELS[filters.range]
+              }
               actions={
                 <SegmentedControl
                   aria-label="Time range"
@@ -336,8 +348,14 @@ export function ActivityPage() {
 
           <Card className="flex flex-col">
             <CardHeader
-              title="Calls by device"
-              subtitle={stats ? `${formatNumber(stats.total)} total in this period` : "Loading activity…"}
+              title={
+                resultLabel ? `${resultLabel} calls by device` : "Calls by device"
+              }
+              subtitle={
+                stats
+                  ? `${formatNumber(stats.total)} total ${resultLabel ? `${resultLabel.toLowerCase()} ` : ""}in this period`
+                  : "Loading activity…"
+              }
             />
             {statsQuery.isPending ? (
               <Skeleton className="mx-auto mt-4 h-48 w-48 rounded-full" />

@@ -1,9 +1,14 @@
 import * as React from "react"
 import { Check, Copy } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/button"
+import { Button, type ButtonVariant } from "@/components/button"
 
-async function copyText(value: string): Promise<boolean> {
+/**
+ * Copy text with the async Clipboard API, falling back to a hidden textarea
+ * (older browsers, or a page without clipboard permission). Shared by every
+ * copy affordance in the console.
+ */
+export async function copyText(value: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(value)
@@ -35,6 +40,8 @@ export interface CopyFieldProps {
   label?: string
   /** Button text; defaults to "Copy". */
   copyLabel?: string
+  /** Shared Button variant; use "primary" for a one-time secret. */
+  copyVariant?: ButtonVariant
   className?: string
   onCopied?: () => void
 }
@@ -45,6 +52,7 @@ export function CopyField({
   displayValue,
   label = "Copy",
   copyLabel = "Copy",
+  copyVariant = "outline",
   className,
   onCopied,
 }: CopyFieldProps) {
@@ -70,7 +78,7 @@ export function CopyField({
       </span>
       <Button
         size="sm"
-        variant="outline"
+        variant={copyVariant}
         onClick={onCopy}
         aria-label={copied ? "Copied" : label}
         className="flex-none"

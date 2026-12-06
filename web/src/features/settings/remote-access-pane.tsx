@@ -9,6 +9,7 @@ import {
   Sheet,
   Skeleton,
   StatusPill,
+  Switch,
   toastError,
   toastInfo,
   toastSuccess,
@@ -25,7 +26,7 @@ import { queryKeys } from "@/lib/query"
 import { relativeTime } from "@/lib/format"
 import { useTunnelInfo } from "./data"
 import { REMOTE_INTRO_KEY, type SettingsPatchResult, type TunnelInfo, type TunnelState } from "./types"
-import { Disclosure, Note, PaneHeading, SectionCard, SwitchControl } from "./shared"
+import { Disclosure, Note, PaneHeading, SectionCard } from "./shared"
 
 const STATUS_COPY: Record<TunnelState, { label: string; tone: "ok" | "warn" | "bad" | "off"; text: string }> = {
   online: { label: "Online", tone: "ok", text: "Remote agents can reach this gateway from the internet." },
@@ -250,25 +251,20 @@ export function RemoteAccessPane() {
           <Skeleton className="h-16 w-full rounded-xl" />
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-inset/40 px-4 py-3.5">
-              <div className="flex min-w-0 items-start gap-3">
-                <SwitchControl
-                  checked={enabled}
-                  onCheckedChange={onSwitchChange}
-                  disabled={toggle.isPending}
-                  label="Remote access"
-                  className="mt-1"
-                />
-                <span className="min-w-0">
-                  <span className="block text-small font-semibold text-ink">
-                    {enabled ? "Remote access is on" : "Remote access is off"}
-                  </span>
-                  <span className="mt-0.5 block text-caption text-ink-2">
-                    Only <span className="mono">/mcp</span> and the agent API are published. This
-                    dashboard, setup and sign-in stay private.
-                  </span>
-                </span>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-inset/40 px-4 py-3.5">
+              <Switch
+                className="min-w-0 flex-1"
+                checked={enabled}
+                onCheckedChange={onSwitchChange}
+                disabled={toggle.isPending}
+                label={enabled ? "Remote access is on" : "Remote access is off"}
+                description={
+                  <>
+                    Only <span className="mono">/mcp</span> and the agent API are
+                    published. This dashboard, setup and sign-in stay private.
+                  </>
+                }
+              />
               <StatusPill tone={copy.tone}>{copy.label}</StatusPill>
             </div>
 

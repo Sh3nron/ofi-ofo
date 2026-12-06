@@ -27,11 +27,11 @@ export function ListGroup({ className, children, label, ...props }: ListGroupPro
 }
 
 const row = cva(
-  "flex w-full items-center gap-3.5 border-t border-line px-4 py-3.5 text-left first:border-t-0 sm:px-5",
+  "group/row flex w-full items-center gap-2.5 border-t border-line first:border-t-0",
   {
     variants: {
       interactive: {
-        true: "cursor-pointer transition-colors hover:bg-ink/3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
+        true: "transition-colors hover:bg-ink/3",
         false: "",
       },
       selected: {
@@ -42,49 +42,86 @@ const row = cva(
         true: "pointer-events-none opacity-50",
         false: "",
       },
+      separated: {
+        true: "",
+        false: "border-t-0",
+      },
     },
     defaultVariants: {
       interactive: false,
       selected: false,
       disabled: false,
+      separated: true,
     },
   }
 )
 
-export interface ListRowProps extends VariantProps<typeof row> {
+export interface ListRowProps
+  extends Omit<VariantProps<typeof row>, "dense"> {
   title: React.ReactNode
   subtitle?: React.ReactNode
+  /** Decorative leading content inside the row target (an IconTile). */
   leading?: React.ReactNode
+  /**
+   * A control that must not be nested inside the row target, such as a
+   * Checkbox. Rendered as a sibling before the clickable content.
+   */
+  leadingControl?: React.ReactNode
+  /** Passive trailing content inside the row target (status, meta). */
   trailing?: React.ReactNode
-  /** Navigate to a route; renders a real link. */
+  /**
+   * Interactive trailing content (Restore, Delete, a disclosure button).
+   * Rendered as a sibling after the row target, never inside a button/link.
+   */
+  actions?: React.ReactNode
+  /** Navigate to a route; renders a real link as the row target. */
   to?: string
-  /** Run an action; renders a real button. */
+  /** Run an action; renders a real button as the row target. */
   onClick?: () => void
   /** Show the disclosure chevron. Defaults to true when clickable. */
   chevron?: boolean
+  /** Tighter rows for checklists inside a card. */
+  dense?: boolean
+  /** Set on expandable rows instead of naming "Show/Hide" in every label. */
+  "aria-expanded"?: boolean
   className?: string
   /** Extra content under the title row, e.g. a summary sentence. */
   children?: React.ReactNode
   "aria-label"?: string
 }
 
+/**
+ * One row in a list. The clickable target is a real link or button; a
+ * leading control and trailing actions stay outside it, so a checkbox or a
+ * Restore button is never nested in another interactive element.
+ */
 export function ListRow({
   title,
   subtitle,
   leading,
+  leadingControl,
   trailing,
+  actions,
   to,
   onClick,
   chevron,
   selected = false,
   disabled = false,
+  separated = true,
+  dense = false,
   className,
   children,
+  "aria-expanded": ariaExpanded,
   "aria-label": ariaLabel,
 }: ListRowProps) {
   const clickable = Boolean(to || onClick)
   const showChevron = chevron ?? clickable
-  const classes = cn(row({ interactive: clickable, selected, disabled }), className)
+  const classes = cn(
+    row({ interactive: clickable, selected, disabled, separated }),
+    className
+  )
+  const padX = dense ? "px-3" : "px-4 sm:px-5"
+  const padY = dense ? "py-2" : "py-3.5"
 
   const content = (
     <>
@@ -107,37 +144,72 @@ export function ListRow({
     </>
   )
 
+  const targetClass = cn(
+    "flex min-w-0 flex-1 items-center gap-3.5 text-left",
+    padY,
+    leadingControl ? "pl-0" : padX,
+    actions ? "pr-0" : padX,
+    clickable &&
+      "rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+  )
+
+  let target: React.ReactNode
   if (to) {
-    return (
+    target = (
       <Link
         to={to}
-        className={classes}
+        className={targetClass}
         aria-label={ariaLabel}
         aria-current={selected ? "page" : undefined}
+        aria-expanded={ariaExpanded}
       >
         {content}
       </Link>
     )
-  }
-
-  if (onClick) {
-    return (
+  } else if (onClick) {
+    target = (
       <button
         type="button"
         onClick={onClick}
         disabled={disabled ?? false}
-        className={classes}
+        className={targetClass}
         aria-label={ariaLabel}
-        aria-pressed={selected ? true : undefined}
+        aria-expanded={ariaExpanded}
       >
         {content}
       </button>
     )
+  } else {
+    target = (
+      <div className={targetClass} aria-label={ariaLabel}>
+        {content}
+      </div>
+    )
   }
 
   return (
-    <div className={classes} aria-label={ariaLabel}>
-      {content}
+    <div className={classes}>
+      {leadingControl ? (
+        <span
+          className={cn(
+            "flex flex-none items-center",
+            dense ? "pl-3" : "pl-4 sm:pl-5"
+          )}
+        >
+          {leadingControl}
+        </span>
+      ) : null}
+      {target}
+      {actions ? (
+        <span
+          className={cn(
+            "flex flex-none flex-wrap items-center justify-end gap-2",
+            dense ? "pr-3" : "pr-4 sm:pr-5"
+          )}
+        >
+          {actions}
+        </span>
+      ) : null}
     </div>
   )
 }

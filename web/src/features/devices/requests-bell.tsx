@@ -53,7 +53,7 @@ export function RequestsBell() {
         </button>
       </PopoverTrigger>
 
-      <PopoverContent width="lg" className="max-w-[calc(100vw-2rem)] p-4">
+      <PopoverContent width="lg" className="p-4">
         <div className="flex items-center gap-2">
           <h2 className="text-headline font-[650] text-ink">Requests</h2>
           {count > 0 ? (

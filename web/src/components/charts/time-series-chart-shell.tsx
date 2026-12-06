@@ -236,8 +236,13 @@ export interface TimeSeriesChartInnerProps {
  * the first component below the public chart that receives `data` (in dev,
  * React diffs the props of every component that re-renders).
  */
-export function timeSeriesChartHasRoom(width: number, height: number) {
-  return width >= 10 && height >= 10;
+export function timeSeriesChartHasRoom(
+  width: number,
+  height: number,
+  margin?: { top: number; bottom: number }
+) {
+  const vertical = (margin?.top ?? 0) + (margin?.bottom ?? 0);
+  return width >= 10 && height >= Math.max(10, vertical + 4);
 }
 
 /** X slots: the full dataset while brushing, else the visible rows. */

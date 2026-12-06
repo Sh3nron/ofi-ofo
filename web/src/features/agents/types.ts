@@ -101,6 +101,8 @@ export interface AccessBody {
 }
 
 export interface AuditEntry {
+  /** Stable server id; absent on entries written before ids existed. */
+  id?: string
   at: number
   tool: string
   effect: "read" | "write"

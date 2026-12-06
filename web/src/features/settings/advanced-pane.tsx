@@ -5,6 +5,7 @@ import {
   Button,
   ConfirmDialog,
   FieldGroup,
+  FileField,
   Skeleton,
   StatusPill,
   Textarea,
@@ -410,7 +411,6 @@ function SshCredentials() {
   const [error, setError] = React.useState<string | null>(null)
   const [confirmReplace, setConfirmReplace] = React.useState(false)
   const [confirmRemove, setConfirmRemove] = React.useState(false)
-  const fileInput = React.useRef<HTMLInputElement | null>(null)
 
   const logins = React.useMemo(() => ssh.data?.config.logins ?? [], [ssh.data])
   const selected = logins.find((entry) => entry.id === login) ?? logins[0]
@@ -438,7 +438,6 @@ function SshCredentials() {
       setConfirmReplace(false)
       setFile(null)
       setError(null)
-      if (fileInput.current) fileInput.current.value = ""
       queryClient.setQueryData(["settings", "ssh"], data)
       toastSuccess("SSH key imported.", `The gateway can now use the key for ${selectedId}.`)
     },
@@ -506,25 +505,16 @@ function SshCredentials() {
               </FieldGroup>
             </div>
 
-            <div>
-              <label htmlFor="ssh-credential-file" className="mb-1.5 block text-small font-semibold text-ink-2">
-                OpenSSH Ed25519 private key
-              </label>
-              <input
-                ref={fileInput}
-                id="ssh-credential-file"
-                type="file"
-                accept=".key,.pem,.txt,text/plain"
-                onChange={(event) => {
-                  setFile(event.target.files?.[0] ?? null)
-                  setError(null)
-                }}
-                className="block w-full text-small text-ink-2 file:mr-3 file:rounded-full file:border file:border-line-2 file:bg-surface-2 file:px-3.5 file:py-1.5 file:text-small file:font-semibold file:text-ink"
-              />
-              <p className="mt-1.5 text-caption text-ink-3">
-                Use a local or trusted HTTPS dashboard. The key must be unencrypted and dedicated to this login.
-              </p>
-            </div>
+            <FileField
+              label="OpenSSH Ed25519 private key"
+              accept=".key,.pem,.txt,text/plain"
+              file={file}
+              onFileChange={(next) => {
+                setFile(next)
+                setError(null)
+              }}
+              hint="Use a local or trusted HTTPS dashboard. The key must be unencrypted and dedicated to this login."
+            />
 
             {error ? (
               <Note tone="danger" title="Couldn't import the key">

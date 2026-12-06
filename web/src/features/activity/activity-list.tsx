@@ -19,7 +19,8 @@ import {
   StatusPill,
 } from "@/components"
 import { formatDateTime, formatDuration, formatNumber, relativeTime } from "@/lib/format"
-import { itemLabel } from "./types"
+import { connectionLabel, toolLabel, toolTitleMap } from "@/lib/tool-labels"
+import { auditSignature, itemLabel } from "./types"
 import type { AccessCatalog, AuditEntry, ToolInfo } from "./types"
 
 interface ActivityListProps {
@@ -36,10 +37,6 @@ interface ActivityListProps {
   onShowNew: () => void
   error?: string
   onRetry: () => void
-}
-
-function toolTitle(tool: string, tools: readonly ToolInfo[]): string {
-  return tools.find((entry) => entry.name === tool)?.title ?? tool.replaceAll("_", " ")
 }
 
 function DetailItem({ label, children }: { label: string; children: React.ReactNode }) {
@@ -68,6 +65,7 @@ export function ActivityList({
 }: ActivityListProps) {
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set())
   const sentinel = React.useRef<HTMLDivElement | null>(null)
+  const titles = React.useMemo(() => toolTitleMap(tools), [tools])
 
   React.useEffect(() => {
     const node = sentinel.current
@@ -150,9 +148,9 @@ export function ActivityList({
 
       <ListGroup label="Calls, newest first">
         {entries.map((entry) => {
-          const signature = `${entry.at}|${entry.tool}|${entry.caller}|${entry.durationMs}|${entry.item ?? ""}`
+          const signature = auditSignature(entry)
           const isOpen = expanded.has(signature)
-          const title = toolTitle(entry.tool, tools)
+          const title = toolLabel(entry.tool, titles)
           const device = itemLabel(entry.item, catalog)
           return (
             <div key={signature} className="border-t border-line first:border-t-0">
@@ -220,7 +218,7 @@ export function ActivityList({
                       {entry.durationMs > 0 ? `${formatNumber(entry.durationMs)} ms` : "Not recorded"}
                     </DetailItem>
                     <DetailItem label="Route">
-                      {entry.via === "cloud" ? "Remote access" : "This network"}
+                      {connectionLabel(entry.via)}
                     </DetailItem>
                     <DetailItem label="Kind">
                       {entry.effect === "write" ? "Can change things" : "Read only"}

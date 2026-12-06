@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { Bot, KeyRound, Plus, RotateCcw } from "lucide-react"
 import {
@@ -292,36 +292,33 @@ function RevokedRow({
     ? listAccessSummary(access.data, catalog)
     : "Access is kept while revoked"
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3.5 first:border-t-0 sm:px-5">
-      <IconTile icon={KeyRound} tone={keyTone(index)} />
-      <div className="min-w-0 flex-1">
-        <Link
-          to={`/agents/${agent.id}`}
-          className="block truncate font-[650] text-ink hover:underline"
-        >
-          {agent.name}
-        </Link>
-        <div className="truncate text-small text-ink-2">{summary}</div>
-      </div>
-      <StatusPill tone="off">Revoked</StatusPill>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onRestore}
-          aria-label={`Restore ${agent.name}`}
-        >
-          Restore
-        </Button>
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={onDelete}
-          aria-label={`Delete ${agent.name} permanently`}
-        >
-          Delete Permanently…
-        </Button>
-      </div>
-    </div>
+    <ListRow
+      to={`/agents/${agent.id}`}
+      leading={<IconTile icon={KeyRound} tone={keyTone(index)} />}
+      title={agent.name}
+      subtitle={summary}
+      trailing={<StatusPill tone="off">Revoked</StatusPill>}
+      chevron={false}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRestore}
+            aria-label={`Restore ${agent.name}`}
+          >
+            Restore
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={onDelete}
+            aria-label={`Delete ${agent.name} permanently`}
+          >
+            Delete Permanently…
+          </Button>
+        </>
+      }
+    />
   )
 }

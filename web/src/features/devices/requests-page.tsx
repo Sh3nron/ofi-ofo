@@ -7,7 +7,7 @@ import {
   Card,
   EmptyState,
   Field,
-  FieldGroup,
+  FileField,
   IconTile,
   PageHeader,
   SkeletonList,
@@ -94,7 +94,6 @@ function RequestCard({
   const [pathError, setPathError] = React.useState<string | null>(null)
   const [rowError, setRowError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState<"allow" | "path" | "deny" | null>(null)
-  const fileInput = React.useRef<HTMLInputElement>(null)
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: ["requests"] })
@@ -103,7 +102,6 @@ function RequestCard({
   async function allowFile() {
     if (!file) {
       setFileError("Choose a file to share with this agent.")
-      fileInput.current?.focus()
       return
     }
     setFileError(null)
@@ -203,30 +201,16 @@ function RequestCard({
       </div>
 
       <div className="grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
-        <FieldGroup label="Share a file" error={fileError ?? undefined}>
-          <input
-            ref={fileInput}
-            type="file"
-            className="sr-only"
-            aria-label={`File to share with ${request.requestedBy}`}
-            onChange={(event) => {
-              setFile(event.target.files?.[0] ?? null)
-              setFileError(null)
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fileInput.current?.click()}
-            >
-              Choose File…
-            </Button>
-            <span className="min-w-0 truncate text-caption text-ink-2">
-              {file ? `${file.name} · ${formatBytes(file.size)}` : "No file chosen"}
-            </span>
-          </div>
-        </FieldGroup>
+        <FileField
+          label="Share a file"
+          file={file}
+          onFileChange={(next) => {
+            setFile(next)
+            setFileError(null)
+          }}
+          error={fileError ?? undefined}
+          hint="The agent can use this one file once."
+        />
 
         {request.hasRoot ? (
           <Field

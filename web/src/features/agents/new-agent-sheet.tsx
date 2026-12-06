@@ -171,6 +171,7 @@ export function NewAgentSheet({
         onDone={step === 1 ? goNext : step === 3 ? requestClose : undefined}
         doneDisabled={step === 1 ? !nameValid : false}
         size="md"
+        stickyFooter
         footer={
           step === 1 ? (
             <Button

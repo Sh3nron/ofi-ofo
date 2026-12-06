@@ -7,11 +7,19 @@ import {
   Loader2,
   TriangleAlert,
 } from "lucide-react"
-import { Button, CodeBlock, SegmentedControl } from "@/components"
+import {
+  Button,
+  CodeBlock,
+  CopyField,
+  SegmentedControl,
+  Tabs,
+  TabPanel,
+  copyText,
+} from "@/components"
 import { useEventSubscription } from "@/lib/events"
 import { relativeTime } from "@/lib/format"
+import { useToolTitles } from "@/lib/tool-labels"
 import { cn } from "@/lib/utils"
-import { copyText } from "./clipboard"
 import { useConnectInfo } from "./data"
 import { maskToken } from "./model"
 
@@ -88,7 +96,6 @@ export function ConnectSnippets({ token }: { token: string | null }) {
   const [source, setSource] = React.useState<Source>("lan")
   const [app, setApp] = React.useState<AppId>("claude")
   const [copied, setCopied] = React.useState(false)
-  const tabs = React.useRef<Array<HTMLButtonElement | null>>([])
 
   const lanUrl = connect.data?.lanMcpUrl ?? "http://your-gateway:7420/mcp"
   const publicUrl = connect.data?.publicMcpUrl ?? null
@@ -101,21 +108,6 @@ export function ConnectSnippets({ token }: { token: string | null }) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     }
-  }
-
-  function onTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const index = APPS.findIndex((entry) => entry.id === app)
-    let next = index
-    if (event.key === "ArrowRight") next = (index + 1) % APPS.length
-    else if (event.key === "ArrowLeft") next = (index - 1 + APPS.length) % APPS.length
-    else if (event.key === "Home") next = 0
-    else if (event.key === "End") next = APPS.length - 1
-    else return
-    event.preventDefault()
-    const target = APPS[next]
-    if (!target) return
-    setApp(target.id)
-    tabs.current[next]?.focus()
   }
 
   return (
@@ -146,44 +138,19 @@ export function ConnectSnippets({ token }: { token: string | null }) {
         </p>
       ) : null}
 
-      <div
-        role="tablist"
+      <Tabs
+        idBase={baseId}
         aria-label="Client configuration"
-        onKeyDown={onTabKeyDown}
-        className="mt-4 flex gap-1 overflow-x-auto border-b border-line"
-      >
-        {APPS.map((entry, index) => {
-          const selected = entry.id === app
-          return (
-            <button
-              key={entry.id}
-              ref={(node) => {
-                tabs.current[index] = node
-              }}
-              type="button"
-              role="tab"
-              id={`${baseId}-tab-${entry.id}`}
-              aria-selected={selected}
-              aria-controls={`${baseId}-panel-${entry.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setApp(entry.id)}
-              className={cn(
-                "-mb-px border-b-2 px-3 py-2 text-small font-semibold whitespace-nowrap transition-colors",
-                selected
-                  ? "border-brand text-ink"
-                  : "border-transparent text-ink-2 hover:text-ink"
-              )}
-            >
-              {entry.label}
-            </button>
-          )
-        })}
-      </div>
+        className="mt-4"
+        tabs={APPS.map((entry) => ({ value: entry.id, label: entry.label }))}
+        value={app}
+        onValueChange={setApp}
+      />
 
-      <div
-        role="tabpanel"
-        id={`${baseId}-panel-${app}`}
-        aria-labelledby={`${baseId}-tab-${app}`}
+      <TabPanel
+        idBase={baseId}
+        value={app}
+        active
         className="mt-3 min-w-0"
       >
         <CodeBlock code={code} language="json" copyLabel="Copy configuration" />
@@ -198,7 +165,7 @@ export function ConnectSnippets({ token }: { token: string | null }) {
             <span aria-live="polite">{copied ? "Copied" : "Copy All"}</span>
           </Button>
         </div>
-      </div>
+      </TabPanel>
     </div>
   )
 }
@@ -222,7 +189,7 @@ export function AgentReadyPanel({
   token,
   onCopied,
 }: AgentReadyPanelProps) {
-  const [copied, setCopied] = React.useState(false)
+  const titles = useToolTitles()
   const [firstCall, setFirstCall] = React.useState<{
     tool: string
     at: number
@@ -235,14 +202,6 @@ export function AgentReadyPanel({
     )
   })
 
-  async function copyKey() {
-    if (await copyText(token)) {
-      setCopied(true)
-      onCopied?.()
-      window.setTimeout(() => setCopied(false), 2000)
-    }
-  }
-
   return (
     <div className="min-w-0">
       <div className="flex items-start gap-3 rounded-xl border border-warn/35 bg-warn-bg px-3.5 py-3 text-small text-warn-ink">
@@ -250,18 +209,17 @@ export function AgentReadyPanel({
         <p>Copy this key now. You won't be able to see it again.</p>
       </div>
 
-      <div className="mt-3 flex min-h-12 items-center gap-2 rounded-xl border border-line bg-surface-inset py-2 pr-2 pl-4">
-        <span className="mono min-w-0 flex-1 truncate text-ink">
-          {maskToken(token)}
-        </span>
-        <Button variant="primary" size="sm" onClick={() => void copyKey()}>
-          {copied ? (
-            <Check className="size-4" aria-hidden />
-          ) : (
-            <Copy className="size-4" aria-hidden />
-          )}
-          <span aria-live="polite">{copied ? "Copied" : "Copy Key"}</span>
-        </Button>
+      <div className="mt-3">
+        <CopyField
+          value={token}
+          displayValue={maskToken(token)}
+          label="Copy agent key"
+          copyLabel="Copy Key"
+          copyVariant="primary"
+          onCopied={() => {
+            onCopied?.()
+          }}
+        />
       </div>
 
       <div className="mt-4">
@@ -288,7 +246,7 @@ export function AgentReadyPanel({
             <p className="text-small text-ink">
               <span className="font-semibold">Connected</span> · {agentName}{" "}
               called{" "}
-              <span className="mono text-ink">{firstCall.tool}</span>{" "}
+              <span className="text-ink">{titles.label(firstCall.tool)}</span>{" "}
               {secondsAgo(firstCall.at)}.
             </p>
           ) : (

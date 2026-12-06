@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useNavigate, useParams, useSearchParams } from "react-router"
+import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import {
   Activity as ActivityIcon,
@@ -29,6 +29,8 @@ import {
   SkeletonPage,
   Sparkline,
   StatusPill,
+  TabPanel,
+  Tabs,
   toastError,
   toastInfo,
   toastSuccess,
@@ -44,7 +46,7 @@ import {
   formatNumber,
   relativeTime,
 } from "@/lib/format"
-import { cn } from "@/lib/utils"
+import { connectionLabel, useToolTitles } from "@/lib/tool-labels"
 import { AccessEditor } from "./access-editor"
 import { AgentReadyPanel, ConnectSnippets } from "./agent-ready"
 import {
@@ -63,7 +65,6 @@ import {
   describeChanges,
   draftFromAccess,
   toAccessBody,
-  toolTitleMap,
   type AccessDraft,
 } from "./model"
 import type {
@@ -78,10 +79,10 @@ import type {
 
 type TabKey = "access" | "activity" | "key"
 
-const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
-  { key: "access", label: "Access" },
-  { key: "activity", label: "Activity" },
-  { key: "key", label: "Key & Connect" },
+const TABS: ReadonlyArray<{ value: TabKey; label: string }> = [
+  { value: "access", label: "Access" },
+  { value: "activity", label: "Activity" },
+  { value: "key", label: "Key & Connect" },
 ]
 
 /**
@@ -383,118 +384,113 @@ export function AgentDetailPage() {
         </div>
       ) : null}
 
-      <AgentTabs tab={tab} onSelect={selectTab} />
+      <Tabs
+        idBase="agent"
+        aria-label="Agent sections"
+        className="mb-5"
+        tabs={TABS}
+        value={tab}
+        onValueChange={selectTab}
+      />
 
-      {tab === "access" ? (
-        <div
-          role="tabpanel"
-          id="agent-panel-access"
-          aria-labelledby="agent-tab-access"
-          className="grid gap-5 lg:grid-cols-12"
-        >
-          <div className="lg:col-span-8">
-            <Card className="flex max-h-[calc(100vh-20rem)] flex-col">
-              {conflict ? (
-                <div
-                  role="alert"
-                  className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-warn/35 bg-warn-bg px-3.5 py-2.5 text-small text-warn-ink"
-                >
-                  <span className="min-w-0 flex-1">{conflict}</span>
-                  <Button variant="outline" size="sm" onClick={reloadAccess}>
-                    Reload
-                  </Button>
-                </div>
-              ) : null}
-              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-                {draft && catalog.data ? (
-                  <AccessEditor
-                    agentName={agent.name}
-                    catalog={catalog.data}
-                    value={draft}
-                    onChange={(next) => setEdited(next)}
-                    disabled={revoked || saving}
-                    variant="page"
-                  />
-                ) : (
-                  <SkeletonList rows={4} />
-                )}
+      <TabPanel
+        idBase="agent"
+        value="access"
+        active={tab === "access"}
+        className="grid gap-5 lg:grid-cols-12"
+      >
+        <div className="lg:col-span-8">
+          <Card>
+            {conflict ? (
+              <div
+                role="alert"
+                className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-warn/35 bg-warn-bg px-3.5 py-2.5 text-small text-warn-ink"
+              >
+                <span className="min-w-0 flex-1">{conflict}</span>
+                <Button variant="outline" size="sm" onClick={reloadAccess}>
+                  Reload
+                </Button>
               </div>
-              {revoked ? null : (
-                <SaveBar
-                  changes={changes}
-                  message={consequence}
-                  onRevert={() => {
-                    setEdited(null)
-                    setConflict(null)
-                  }}
-                  onSave={() => void saveAccess()}
-                  saving={saving}
-                />
-              )}
-            </Card>
-          </div>
-          <div className="grid content-start gap-5 lg:col-span-4">
-            <AgentStatsCard
-              stats={stats.data}
-              loading={stats.isPending}
-              catalog={catalog.data}
-            />
-            <KeyCard
-              revoked={revoked}
-              onReplace={() => setReplaceOpen(true)}
-              onRevoke={() => setRevokeOpen(true)}
-            />
-          </div>
+            ) : null}
+            {draft && catalog.data ? (
+              <AccessEditor
+                agentName={agent.name}
+                catalog={catalog.data}
+                value={draft}
+                onChange={(next) => setEdited(next)}
+                disabled={revoked || saving}
+                variant="page"
+              />
+            ) : (
+              <SkeletonList rows={4} />
+            )}
+            {revoked ? null : (
+              <SaveBar
+                changes={changes}
+                message={consequence}
+                onRevert={() => {
+                  setEdited(null)
+                  setConflict(null)
+                }}
+                onSave={() => void saveAccess()}
+                saving={saving}
+              />
+            )}
+          </Card>
         </div>
-      ) : null}
-
-      {tab === "activity" ? (
-        <div
-          role="tabpanel"
-          id="agent-panel-activity"
-          aria-labelledby="agent-tab-activity"
-          className="grid gap-5"
-        >
-          <ActivityTab
-            agent={agent}
-            stats={stats.data}
-            statsLoading={stats.isPending}
-            audit={audit.data?.entries}
-            auditLoading={audit.isPending}
-            auditError={audit.isError ? audit.error.message : null}
-            onRetry={() => void audit.refetch()}
-            catalog={catalog.data}
+        <div className="grid content-start gap-5 lg:col-span-4">
+          <AgentStatsCard stats={stats.data} loading={stats.isPending} />
+          <KeyCard
+            revoked={revoked}
+            onReplace={() => setReplaceOpen(true)}
+            onRevoke={() => setRevokeOpen(true)}
           />
         </div>
-      ) : null}
+      </TabPanel>
 
-      {tab === "key" ? (
-        <div
-          role="tabpanel"
-          id="agent-panel-key"
-          aria-labelledby="agent-tab-key"
-          className="grid gap-5 lg:grid-cols-12"
-        >
-          <div className="lg:col-span-8">
-            <Card>
-              <CardHeader
-                title="Connect this agent"
-                subtitle="The key stays hidden here. Paste the config into your app."
-              />
-              <div className="mt-4">
-                <ConnectSnippets token={null} />
-              </div>
-            </Card>
-          </div>
-          <div className="grid content-start gap-5 lg:col-span-4">
-            <KeyCard
-              revoked={revoked}
-              onReplace={() => setReplaceOpen(true)}
-              onRevoke={() => setRevokeOpen(true)}
+      <TabPanel
+        idBase="agent"
+        value="activity"
+        active={tab === "activity"}
+        className="grid gap-5"
+      >
+        <ActivityTab
+          agent={agent}
+          stats={stats.data}
+          statsLoading={stats.isPending}
+          audit={audit.data?.entries}
+          auditLoading={audit.isPending}
+          auditError={audit.isError ? audit.error.message : null}
+          onRetry={() => void audit.refetch()}
+          catalog={catalog.data}
+        />
+      </TabPanel>
+
+      <TabPanel
+        idBase="agent"
+        value="key"
+        active={tab === "key"}
+        className="grid gap-5 lg:grid-cols-12"
+      >
+        <div className="lg:col-span-8">
+          <Card>
+            <CardHeader
+              title="Connect this agent"
+              subtitle="The key stays hidden here. Paste the config into your app."
             />
-          </div>
+            <div className="mt-4">
+              <ConnectSnippets token={null} />
+            </div>
+          </Card>
         </div>
-      ) : null}
+        <div className="grid content-start gap-5 lg:col-span-4">
+          <KeyCard
+            revoked={revoked}
+            onReplace={() => setReplaceOpen(true)}
+            onRevoke={() => setRevokeOpen(true)}
+          />
+        </div>
+      </TabPanel>
 
       <ConfirmDialog
         open={replaceOpen}
@@ -690,85 +686,16 @@ function RenameTitle({
   )
 }
 
-/* ── Tabs ── */
-
-function AgentTabs({
-  tab,
-  onSelect,
-}: {
-  tab: TabKey
-  onSelect: (tab: TabKey) => void
-}) {
-  const refs = React.useRef<Array<HTMLButtonElement | null>>([])
-
-  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const index = TABS.findIndex((entry) => entry.key === tab)
-    let next = index
-    if (event.key === "ArrowRight") next = (index + 1) % TABS.length
-    else if (event.key === "ArrowLeft")
-      next = (index - 1 + TABS.length) % TABS.length
-    else if (event.key === "Home") next = 0
-    else if (event.key === "End") next = TABS.length - 1
-    else return
-    event.preventDefault()
-    const target = TABS[next]
-    if (!target) return
-    onSelect(target.key)
-    refs.current[next]?.focus()
-  }
-
-  return (
-    <div
-      role="tablist"
-      aria-label="Agent sections"
-      onKeyDown={onKeyDown}
-      className="mb-5 flex gap-1 overflow-x-auto border-b border-line"
-    >
-      {TABS.map((entry, index) => {
-        const selected = entry.key === tab
-        return (
-          <button
-            key={entry.key}
-            ref={(node) => {
-              refs.current[index] = node
-            }}
-            type="button"
-            role="tab"
-            id={`agent-tab-${entry.key}`}
-            aria-selected={selected}
-            aria-controls={`agent-panel-${entry.key}`}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onSelect(entry.key)}
-            className={cn(
-              "-mb-px border-b-2 px-3.5 py-2.5 text-small font-semibold whitespace-nowrap transition-colors",
-              selected
-                ? "border-brand text-ink"
-                : "border-transparent text-ink-2 hover:text-ink"
-            )}
-          >
-            {entry.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 /* ── Right column ── */
 
 function AgentStatsCard({
   stats,
   loading,
-  catalog,
 }: {
   stats: ActivityStats | undefined
   loading: boolean
-  catalog: AccessCatalog | undefined
 }) {
-  const titleMap = React.useMemo(
-    () => (catalog ? toolTitleMap(catalog) : new Map<string, string>()),
-    [catalog]
-  )
+  const titles = useToolTitles()
 
   if (loading) {
     return (
@@ -817,7 +744,7 @@ function AgentStatsCard({
             <React.Fragment key={entry.tool}>
               {index > 0 ? ", " : ""}
               <span className="font-semibold text-ink">
-                {titleMap.get(entry.tool) ?? entry.tool}
+                {titles.label(entry.tool)}
               </span>
             </React.Fragment>
           ))
@@ -884,10 +811,7 @@ function ActivityTab({
       })),
     [stats]
   )
-  const titles = React.useMemo(
-    () => (catalog ? toolTitleMap(catalog) : new Map<string, string>()),
-    [catalog]
-  )
+  const titles = useToolTitles()
 
   return (
     <>
@@ -939,11 +863,11 @@ function ActivityTab({
               ) : (
                 <ListGroup label="Recent calls">
                   {audit.map((entry) => {
-                    const title = titles.get(entry.tool) ?? entry.tool
+                    const title = titles.label(entry.tool)
                     const itemName = auditItemName(entry.item, catalog)
                     return (
                       <ListRow
-                        key={`${entry.at}-${entry.tool}-${entry.durationMs}`}
+                        key={entry.id ?? `${entry.at}-${entry.tool}-${entry.durationMs}`}
                         leading={
                           <IconTile
                             icon={entry.effect === "write" ? Wrench : ActivityIcon}
@@ -955,7 +879,7 @@ function ActivityTab({
                         subtitle={
                           <>
                             {formatDateTime(entry.at)} ·{" "}
-                            {entry.via === "cloud" ? "Internet" : "This network"}
+                            {connectionLabel(entry.via)}
                             {itemName ? ` · ${itemName}` : ""}
                           </>
                         }
@@ -984,7 +908,7 @@ function ActivityTab({
               {(stats?.byTool.slice(0, 6) ?? []).map((entry) => (
                 <div key={entry.tool} className="flex items-center gap-3 py-2.5">
                   <span className="min-w-0 flex-1 truncate text-small text-ink">
-                    {titles.get(entry.tool) ?? entry.tool}
+                    {titles.label(entry.tool)}
                   </span>
                   <span className="num text-small text-ink-2">
                     {formatNumber(entry.calls)}
@@ -1122,9 +1046,16 @@ function DeleteAgentButton({ agent }: { agent: AgentKey }) {
 
 /* ── Unsaved navigation guard ── */
 
+/**
+ * Blocks leaving the agent detail screen (including browser Back/Forward)
+ * while access edits are unsaved. `useBlocker` needs the data router, so the
+ * app is registered with `createBrowserRouter` in app/routes.tsx.
+ */
 function useUnsavedGuard(dirty: boolean) {
-  const navigate = useNavigate()
-  const [pendingTo, setPendingTo] = React.useState<string | null>(null)
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname
+  )
 
   React.useEffect(() => {
     if (!dirty) return
@@ -1136,42 +1067,9 @@ function useUnsavedGuard(dirty: boolean) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload)
   }, [dirty])
 
-  React.useEffect(() => {
-    if (!dirty) return
-    function onClick(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0) return
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        return
-      }
-      const target = event.target
-      if (!(target instanceof Element)) return
-      const anchor = target.closest("a[href]")
-      if (!(anchor instanceof HTMLAnchorElement)) return
-      if (anchor.target && anchor.target !== "_self") return
-      if (anchor.hasAttribute("download")) return
-      const url = new URL(anchor.href, window.location.href)
-      if (url.origin !== window.location.origin) return
-      if (
-        url.pathname === window.location.pathname &&
-        url.search === window.location.search
-      ) {
-        return
-      }
-      event.preventDefault()
-      event.stopPropagation()
-      setPendingTo(`${url.pathname}${url.search}${url.hash}`)
-    }
-    document.addEventListener("click", onClick, true)
-    return () => document.removeEventListener("click", onClick, true)
-  }, [dirty])
-
   return {
-    pending: pendingTo !== null,
-    stay: () => setPendingTo(null),
-    leave: () => {
-      const to = pendingTo
-      setPendingTo(null)
-      if (to) navigate(to)
-    },
+    pending: blocker.state === "blocked",
+    stay: () => blocker.reset?.(),
+    leave: () => blocker.proceed?.(),
   }
 }

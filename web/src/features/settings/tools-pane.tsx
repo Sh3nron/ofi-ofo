@@ -5,6 +5,7 @@ import {
   Input,
   Skeleton,
   StatusPill,
+  Switch,
   toastError,
   toastSuccess,
   toastUndo,
@@ -15,7 +16,7 @@ import { queryKeys } from "@/lib/query"
 import { countLabel } from "@/lib/format"
 import { useAgentKeys, useCatalog, useToolsList } from "./data"
 import { agentCanUse, type AgentKey, type CatalogItem, type SettingsPatchResult, type ToolInfo } from "./types"
-import { Note, PaneHeading, SectionCard, SwitchControl } from "./shared"
+import { Note, PaneHeading, SectionCard } from "./shared"
 
 const TYPE_ORDER = [
   "Android",
@@ -150,11 +151,11 @@ function ToolRow({
         ) : null}
       </div>
       <div className="flex flex-none items-center gap-2 pt-0.5">
-        <SwitchControl
+        <Switch
           checked={enabled}
           disabled={pending}
           onCheckedChange={onToggle}
-          label={`${tool.title} for every agent`}
+          aria-label={`${tool.title} for every agent`}
         />
         <span className={cn("w-7 text-caption font-semibold", enabled ? "text-ok-ink" : "text-ink-2")}>
           {enabled ? "On" : "Off"}

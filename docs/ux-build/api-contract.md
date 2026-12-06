@@ -688,6 +688,7 @@ Audit entry shape:
 
 ```json
 {
+  "id": "aud_…",                // stable id; absent on older entries
   "at": 1765000000000,
   "tool": "printer_submit_job",
   "effect": "write",
@@ -705,6 +706,11 @@ Audit entry shape:
 `ssh:<loginId>`, `android:<adbDeviceId>`, `homeassistant`, `network`,
 `wake-on-lan`, `gateway`, or the legacy group `home`/`ssh`/`android` for old
 entries). It never contains tool inputs or secrets.
+
+`id` is a stable opaque string (`aud_…`) assigned when a new entry is
+appended. Entries written before ids existed have no `id`; clients fall back
+to their timestamp/shape signature for those. The same value is sent on the
+SSE `audit` event, so live rows de-duplicate against the fetched page.
 
 ### `GET /api/audit` — session
 
@@ -755,6 +761,10 @@ Query parameters:
 - `range` — `24h` | `7d` | `30d` | `all` (default `24h`).
 - `keyId` — optional exact agent key id.
 - `item` — optional catalog item id (same matching as `/api/audit`).
+- `ok` — optional `true` | `false`; limits buckets, totals, `byItem` and
+  `byTool` to succeeded or failed calls. The Activity Result filter sends it,
+  so every chart follows the list. Invalid value →
+  `400 {"error":"ok must be true or false."}`.
 
 Response:
 

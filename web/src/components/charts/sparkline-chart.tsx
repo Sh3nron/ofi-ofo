@@ -50,12 +50,11 @@ export function Sparkline({
       {variant === "bar" ? (
         <BarSparkline {...common} barRadius={2} />
       ) : variant === "line" ? (
-        <LineSparkline {...common} strokeWidth={2} endDot />
+        <LineSparkline {...common} strokeWidth={2} />
       ) : (
         <AreaSparkline
           {...common}
           strokeWidth={2}
-          endDot
           fill="gradient"
           fillOpacity={0.28}
         />

@@ -157,7 +157,9 @@ export function useDeviceActivity(itemIds: readonly string[], limit = 8) {
     const merged: AuditEntry[] = []
     for (const query of queries) {
       for (const entry of query.data?.entries ?? []) {
-        const key = `${entry.at}:${entry.tool}:${entry.keyId ?? entry.caller}:${entry.ok}`
+        const key =
+          entry.id ??
+          `${entry.at}:${entry.tool}:${entry.keyId ?? entry.caller}:${entry.ok}`
         if (seen.has(key)) continue
         seen.add(key)
         merged.push(entry)

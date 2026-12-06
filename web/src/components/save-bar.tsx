@@ -1,4 +1,5 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/button"
@@ -34,10 +35,12 @@ export function SaveBar({
 }: SaveBarProps) {
   if (changes <= 0) return null
 
-  return (
+  // A portal keeps the bar viewport-fixed even when an ancestor animates a
+  // transform (which would otherwise become its containing block).
+  return createPortal(
     <div
       className={cn(
-        "savebar-panel sticky bottom-4 z-20 mt-5 flex flex-wrap items-center gap-3 rounded-full py-2.5 pr-3 pl-5",
+        "savebar-panel fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-wrap items-center gap-3 rounded-full py-2.5 pr-3 pl-5",
         className
       )}
       role="region"
@@ -66,6 +69,7 @@ export function SaveBar({
           {saveLabel}
         </Button>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

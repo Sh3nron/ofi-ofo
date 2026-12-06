@@ -45,12 +45,16 @@ export function useActivityStats(filters: ActivityFilters) {
       range: filters.range,
       agent: filters.agent ?? null,
       item: filters.item ?? null,
+      result: filters.result ?? null,
       view: "stats",
     }),
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ range: filters.range })
       if (filters.agent) params.set("keyId", filters.agent)
       if (filters.item) params.set("item", filters.item)
+      if (filters.result) {
+        params.set("ok", filters.result === "succeeded" ? "true" : "false")
+      }
       return api.get<ActivityStats>(`/api/activity/stats?${params.toString()}`, signal)
     },
     refetchOnWindowFocus: false,

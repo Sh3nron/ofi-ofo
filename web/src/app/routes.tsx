@@ -1,6 +1,12 @@
-import { lazy, Suspense, type ComponentType } from "react"
-import { Navigate, Route, Routes } from "react-router"
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react"
+import {
+  createBrowserRouter,
+  Navigate,
+  Outlet,
+  RouterProvider,
+} from "react-router"
 import { AppShell } from "./app-shell"
+import { AuthGate } from "./auth-gate"
 import { EmptyState } from "@/components/empty-state"
 import { Card } from "@/components/card"
 import { Compass } from "lucide-react"
@@ -45,6 +51,10 @@ function PageFallback() {
   return <SkeletonPage />
 }
 
+function lazyPage(node: ReactNode, fallback: ReactNode = <PageFallback />) {
+  return <Suspense fallback={fallback}>{node}</Suspense>
+}
+
 function NotFound() {
   return (
     <Card padding="none">
@@ -65,41 +75,56 @@ function NotFound() {
   )
 }
 
-/**
- * Every route is declared here and lazily loads its feature module.
- * Feature agents export pages from features/<name>/index.tsx instead of
- * editing this file.
- */
-export function AppRoutes() {
+/** AuthGate needs the router context, so it wraps the route tree here. */
+function GateLayout() {
   return (
-    <Routes>
-      {/* Auth screens live outside the app shell. */}
-      <Route path="/setup" element={<Suspense fallback={null}><SetupPage /></Suspense>} />
-      <Route path="/signin" element={<Suspense fallback={null}><SignInPage /></Suspense>} />
-
-      <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/overview" replace />} />
-        <Route path="/overview" element={<Suspense fallback={<PageFallback />}><OverviewPage /></Suspense>} />
-        <Route path="/agents" element={<Suspense fallback={<PageFallback />}><AgentsPage /></Suspense>} />
-        <Route path="/agents/:id" element={<Suspense fallback={<PageFallback />}><AgentDetailPage /></Suspense>} />
-        <Route path="/devices" element={<Suspense fallback={<PageFallback />}><DevicesPage /></Suspense>} />
-        <Route path="/devices/:id" element={<Suspense fallback={<PageFallback />}><DeviceDetailPage /></Suspense>} />
-        <Route path="/requests" element={<Suspense fallback={<PageFallback />}><RequestsPage /></Suspense>} />
-        <Route path="/activity" element={<Suspense fallback={<PageFallback />}><ActivityPage /></Suspense>} />
-        <Route path="/settings/:pane?" element={<Suspense fallback={<PageFallback />}><SettingsPage /></Suspense>} />
-        <Route path="*" element={<NotFound />} />
-      </Route>
-
-      {import.meta.env.DEV ? (
-        <Route
-          path="/__kit"
-          element={
-            <Suspense fallback={<div className="p-10 text-ink-2">Loading kit…</div>}>
-              <DevKit />
-            </Suspense>
-          }
-        />
-      ) : null}
-    </Routes>
+    <AuthGate>
+      <Outlet />
+    </AuthGate>
   )
+}
+
+/**
+ * Data router (not declarative `<Routes>`): `useBlocker` in the agent access
+ * editor needs it to guard browser Back/Forward. Every screen is still a lazy
+ * route with the same auth gate and shell.
+ */
+const router = createBrowserRouter([
+  {
+    element: <GateLayout />,
+    children: [
+      { path: "/setup", element: lazyPage(<SetupPage />, null) },
+      { path: "/signin", element: lazyPage(<SignInPage />, null) },
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <Navigate to="/overview" replace /> },
+          { path: "/overview", element: lazyPage(<OverviewPage />) },
+          { path: "/agents", element: lazyPage(<AgentsPage />) },
+          { path: "/agents/:id", element: lazyPage(<AgentDetailPage />) },
+          { path: "/devices", element: lazyPage(<DevicesPage />) },
+          { path: "/devices/:id", element: lazyPage(<DeviceDetailPage />) },
+          { path: "/requests", element: lazyPage(<RequestsPage />) },
+          { path: "/activity", element: lazyPage(<ActivityPage />) },
+          { path: "/settings/:pane?", element: lazyPage(<SettingsPage />) },
+          { path: "*", element: <NotFound /> },
+        ],
+      },
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: "/__kit",
+              element: lazyPage(
+                <DevKit />,
+                <div className="p-10 text-ink-2">Loading kit…</div>
+              ),
+            },
+          ]
+        : []),
+    ],
+  },
+])
+
+export function AppRoutes() {
+  return <RouterProvider router={router} />
 }

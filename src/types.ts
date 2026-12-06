@@ -180,6 +180,8 @@ export interface ToolDefinition {
 }
 
 export interface AuditEntry {
+  /** Stable id for new entries; absent on older entries. */
+  id?: string
   at: number
   tool: string
   effect: GatewayToolEffect

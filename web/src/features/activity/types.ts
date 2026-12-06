@@ -4,6 +4,8 @@ export type ActivityRange = "24h" | "7d" | "30d" | "all"
 export type ResultFilter = "succeeded" | "failed"
 
 export interface AuditEntry {
+  /** Stable server id; absent on entries written before ids existed. */
+  id?: string
   at: number
   tool: string
   effect: "read" | "write"
@@ -116,8 +118,10 @@ export function isActivityRange(value: string | null): value is ActivityRange {
   return value === "24h" || value === "7d" || value === "30d" || value === "all"
 }
 
-/** Stable identity for an audit entry (the API has no id). */
+/** Stable identity for an audit entry. New entries carry a server id; older
+ * entries fall back to the timestamp and call shape. */
 export function auditSignature(entry: AuditEntry): string {
+  if (entry.id) return `id:${entry.id}`
   return [
     entry.at,
     entry.tool,

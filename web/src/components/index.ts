@@ -12,6 +12,9 @@ export {
 export { IconTile, type IconTileProps, type IconTone } from "./icon-tile"
 export { ListGroup, ListRow, type ListGroupProps, type ListRowProps } from "./list"
 export { Checkbox, type CheckboxProps } from "./checkbox"
+export { Switch, type SwitchProps } from "./switch"
+export { Tabs, TabPanel, tabId, tabPanelId, type TabsProps, type TabItem, type TabPanelProps } from "./tabs"
+export { FileField, type FileFieldProps } from "./file-field"
 export {
   Field,
   FieldGroup,
@@ -22,8 +25,20 @@ export {
   type InputProps,
   type TextareaProps,
 } from "./field"
-export { CopyField, CodeBlock, type CopyFieldProps, type CodeBlockProps } from "./code"
-export { Sheet, SheetCloseButton, type SheetProps } from "./sheet"
+export {
+  CopyField,
+  CodeBlock,
+  copyText,
+  type CopyFieldProps,
+  type CodeBlockProps,
+} from "./code"
+export {
+  Sheet,
+  SheetActions,
+  SheetCloseButton,
+  type SheetProps,
+  type SheetActionsProps,
+} from "./sheet"
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog"
 export {
   AppToaster,

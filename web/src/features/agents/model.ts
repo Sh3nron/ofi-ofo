@@ -635,16 +635,6 @@ export function maskToken(token: string): string {
   return `${token.slice(0, 15)}…${token.slice(-6)}`
 }
 
-export function toolTitleMap(catalog: AccessCatalog): Map<string, string> {
-  const titles = new Map<string, string>()
-  for (const item of catalog.items) {
-    for (const tool of item.tools) {
-      if (!titles.has(tool.name)) titles.set(tool.name, tool.title)
-    }
-  }
-  return titles
-}
-
 export interface ToolGroup {
   type: string
   tools: Array<{ tool: ToolView; itemIds: string[] }>
