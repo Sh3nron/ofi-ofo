@@ -97,41 +97,94 @@ export function fail(
   return json({ error: message, ...extra }, status)
 }
 
-/** Read a JSON body with a hard 1 MB cap. Empty bodies become undefined. */
+export type ReadJsonResult =
+  | { ok: true; value: unknown }
+  | { ok: false; tooLarge: boolean; aborted?: boolean }
+
+/**
+ * Read a JSON body with a hard 1 MB cap. Empty bodies become undefined.
+ *
+ * A declared Content-Length above the cap is refused without reading. For a
+ * chunked or undeclared body, the request is drained only a little past the
+ * cap so the 413 can be written; if the body keeps coming, reading stops and
+ * `aborted` tells the caller to destroy the request after the response is
+ * flushed. That bounds an unauthenticated endless-body stream on the tunnel
+ * listener instead of consuming it to the end.
+ */
 export async function readJson(
   req: IncomingMessage,
   limit = 1024 * 1024
-): Promise<{ ok: true; value: unknown } | { ok: false; tooLarge: boolean }> {
+): Promise<ReadJsonResult> {
   const declared = Number(req.headers["content-length"])
   if (Number.isFinite(declared) && declared > limit) {
-    // Answer before reading. The caller closes the connection after the 413.
+    // Answer before reading. The caller sets `connection: close`, and Node
+    // closes the socket even when the request body was never consumed.
     return { ok: false, tooLarge: true }
   }
-  const chunks: Buffer[] = []
-  let size = 0
-  let tooLarge = false
-  for await (const chunk of req) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-    size += buffer.length
-    if (size > limit) {
-      // Keep draining the body so the 413 can still be written on this
-      // socket; destroying the request here aborts the client instead.
-      tooLarge = true
-      chunks.length = 0
-      continue
+
+  const drainAllowance = Math.min(limit, 1024 * 1024)
+  return new Promise<ReadJsonResult>((resolve) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    let tooLarge = false
+    let settled = false
+
+    const cleanup = () => {
+      req.off("data", onData)
+      req.off("end", onEnd)
+      req.off("error", onError)
+      req.off("aborted", onAborted)
     }
-    if (!tooLarge) chunks.push(buffer)
-  }
-  if (tooLarge) return { ok: false, tooLarge: true }
-  if (size === 0) return { ok: true, value: undefined }
-  try {
-    return {
-      ok: true,
-      value: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+    const settle = (result: ReadJsonResult) => {
+      if (settled) return
+      settled = true
+      cleanup()
+      resolve(result)
     }
-  } catch {
-    return { ok: false, tooLarge: false }
-  }
+    const onData = (chunk: Buffer | string) => {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += buffer.length
+      if (size > limit) {
+        tooLarge = true
+        chunks.length = 0
+        if (size > limit + drainAllowance) {
+          req.pause()
+          settle({ ok: false, tooLarge: true, aborted: true })
+        }
+        return
+      }
+      chunks.push(buffer)
+    }
+    const onEnd = () => {
+      if (tooLarge) {
+        settle({ ok: false, tooLarge: true })
+        return
+      }
+      if (size === 0) {
+        settle({ ok: true, value: undefined })
+        return
+      }
+      try {
+        settle({
+          ok: true,
+          value: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+        })
+      } catch {
+        settle({ ok: false, tooLarge: false })
+      }
+    }
+    const onError = () => settle({ ok: false, tooLarge: false })
+    const onAborted = () => settle({ ok: false, tooLarge: false })
+
+    if (req.readableEnded) {
+      onEnd()
+      return
+    }
+    req.on("data", onData)
+    req.once("end", onEnd)
+    req.once("error", onError)
+    req.once("aborted", onAborted)
+  })
 }
 
 /** Apply security headers to a response the runtime is about to send. */

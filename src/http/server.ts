@@ -146,6 +146,14 @@ export function requestHandler(
           // A body that was refused before it was read cannot keep this
           // connection usable; say so instead of leaving a half-read request.
           if (read.tooLarge) res.setHeader("connection", "close")
+          if (read.aborted) {
+            // The body was still arriving when the drain allowance ran out.
+            // Stop reading it and tear the request down once the 413 is
+            // flushed (or immediately if the response cannot be written).
+            const destroy = () => req.destroy()
+            res.once("finish", destroy)
+            res.once("close", destroy)
+          }
           await send(
             res,
             fail(

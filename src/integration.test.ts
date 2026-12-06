@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { connect } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -251,6 +252,132 @@ describe("local gateway over HTTP", () => {
     })
     expect(response.status).toBe(413)
     expect(await response.json()).toEqual({ error: "Request body is too large." })
+  })
+
+  it("closes the connection after a declared-length 413 without reading the body", async () => {
+    const url = new URL(running.mainUrl)
+    const result = await new Promise<{ response: string; closed: boolean }>(
+      (resolve, reject) => {
+        const socket = connect(Number(url.port), url.hostname)
+        let response = ""
+        const timer = setTimeout(() => {
+          socket.destroy()
+          reject(new Error("server did not close the refused request"))
+        }, 2000)
+        socket.setEncoding("latin1")
+        socket.once("connect", () => {
+          socket.write(
+            [
+              "POST /v1/tools/system_info HTTP/1.1",
+              `Host: ${url.hostname}:${url.port}`,
+              `Authorization: Bearer ${operatorToken}`,
+              "Content-Type: application/json",
+              "Content-Length: 4194304",
+              "Connection: keep-alive",
+              "",
+              "x",
+            ].join("\r\n")
+          )
+        })
+        socket.on("data", (chunk) => {
+          response += chunk
+        })
+        socket.once("error", (error) => {
+          clearTimeout(timer)
+          reject(error)
+        })
+        socket.once("close", () => {
+          clearTimeout(timer)
+          resolve({ response, closed: true })
+        })
+      }
+    )
+    expect(result.closed).toBe(true)
+    expect(result.response).toContain(" 413 ")
+    expect(result.response.toLowerCase()).toContain("connection: close")
+    expect(result.response).toContain("Request body is too large.")
+  })
+
+  it("cuts off a chunked body after the bounded drain allowance", async () => {
+    const url = new URL(running.mainUrl)
+    const maxBytes = 32 * 1024 * 1024
+    const result = await new Promise<{
+      response: string
+      sentAtResponse: number
+      closed: boolean
+    }>((resolve, reject) => {
+      const socket = connect(Number(url.port), url.hostname)
+      const frame = `${(64 * 1024).toString(16)}\r\n${"x".repeat(64 * 1024)}\r\n`
+      let sent = 0
+      let response = ""
+      let stopped = false
+      let settled = false
+      let sentAtResponse = -1
+      const done = (value: {
+        response: string
+        sentAtResponse: number
+        closed: boolean
+      }) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve(value)
+      }
+      const timer = setTimeout(() => {
+        socket.destroy()
+        reject(new Error("server did not answer the chunked body"))
+      }, 3000)
+      socket.setEncoding("latin1")
+      const pump = () => {
+        while (!stopped && sent < maxBytes) {
+          sent += frame.length
+          if (!socket.write(frame)) {
+            socket.once("drain", pump)
+            return
+          }
+        }
+      }
+      socket.once("connect", () => {
+        socket.write(
+          [
+            "POST /v1/tools/system_info HTTP/1.1",
+            `Host: ${url.hostname}:${url.port}`,
+            `Authorization: Bearer ${operatorToken}`,
+            "Content-Type: application/json",
+            "Transfer-Encoding: chunked",
+            "Connection: keep-alive",
+            "",
+            "",
+          ].join("\r\n")
+        )
+        pump()
+      })
+      socket.on("data", (chunk) => {
+        response += chunk
+        if (!stopped && response.includes(" 413 ")) {
+          stopped = true
+          sentAtResponse = sent
+        }
+      })
+      socket.once("error", (error) => {
+        // A client that keeps streaming past the allowance may see the
+        // connection reset after the 413 has already been written.
+        if (response.includes(" 413 ")) {
+          done({ response, sentAtResponse, closed: true })
+        } else {
+          clearTimeout(timer)
+          reject(error)
+        }
+      })
+      socket.once("close", () => {
+        done({ response, sentAtResponse, closed: true })
+      })
+    })
+    expect(result.closed).toBe(true)
+    expect(result.response).toContain(" 413 ")
+    expect(result.response).toContain("Request body is too large.")
+    expect(result.sentAtResponse).toBeGreaterThan(0)
+    expect(result.sentAtResponse).toBeLessThan(8 * 1024 * 1024)
   })
 
   it("keeps audit history scoped when two keys share a name", async () => {
