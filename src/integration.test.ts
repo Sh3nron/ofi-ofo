@@ -129,6 +129,9 @@ describe("local gateway over HTTP", () => {
 
   it("serves only key routes and health through the tunnel listener", async () => {
     const tunnel = running.tunnelUrl
+    for (const path of ["/", "/app.js", "/some/deep-link"]) {
+      expect((await fetch(tunnel + path)).status).toBe(404)
+    }
     const setup = await fetch(`${tunnel}/api/setup`)
     expect(setup.status).toBe(404)
 
@@ -219,6 +222,59 @@ describe("local gateway over HTTP", () => {
       viewerToken
     )
     expect((result(denied.body) as { isError: boolean }).isError).toBe(true)
+  })
+
+  it("returns JSON 404s for unknown API paths, not the dashboard HTML", async () => {
+    for (const path of ["/api/nope", "/api", "/v1/nope", "/mcp/nope"]) {
+      const response = await fetch(running.mainUrl + path)
+      expect(response.status, path).toBe(404)
+      expect(response.headers.get("content-type"), path).toBe(
+        "application/json; charset=utf-8"
+      )
+      expect(await response.json()).toEqual({ error: "Not found" })
+    }
+    // Extensionless non-API paths still boot the dashboard SPA.
+    const deepLink = await fetch(running.mainUrl + "/settings/home-access")
+    expect(deepLink.status).toBe(200)
+    expect(deepLink.headers.get("content-type")).toContain("text/html")
+  })
+
+  it("answers HEAD from the GET route with headers and no body", async () => {
+    const get = await fetch(running.mainUrl + "/api/health")
+    const getBody = await get.text()
+    const head = await fetch(running.mainUrl + "/api/health", { method: "HEAD" })
+    expect(head.status).toBe(get.status)
+    expect(head.headers.get("content-type")).toBe(
+      get.headers.get("content-type")
+    )
+    expect(head.headers.get("content-length")).toBe(
+      String(Buffer.byteLength(getBody))
+    )
+    expect(await head.text()).toBe("")
+
+    const missing = await fetch(running.mainUrl + "/api/nope", {
+      method: "HEAD",
+    })
+    expect(missing.status).toBe(404)
+    expect(missing.headers.get("content-type")).toBe(
+      "application/json; charset=utf-8"
+    )
+    expect(await missing.text()).toBe("")
+
+    const dashboard = await fetch(running.mainUrl + "/", { method: "HEAD" })
+    expect(dashboard.status).toBe(200)
+    expect(dashboard.headers.get("content-type")).toContain("text/html")
+    expect(await dashboard.text()).toBe("")
+  })
+
+  it("answers HEAD for the SSE route without opening a stream", async () => {
+    const response = await fetch(running.mainUrl + "/api/events", {
+      method: "HEAD",
+      headers: { cookie },
+    })
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toContain("text/event-stream")
+    expect(await response.text()).toBe("")
   })
 
   it("exposes the REST API with the same tools and audit", async () => {

@@ -105,20 +105,21 @@ async function doctor(store: JsonStore): Promise<void> {
   checks.push([
     "home assistant",
     Boolean(state.devices.homeAssistant),
-    state.devices.homeAssistant?.url ?? "not configured",
+    state.devices.homeAssistant
+      ? "configured"
+      : "not configured",
   ])
   checks.push([
-    "admin",
+    "setup",
     Boolean(state.admin),
-    state.admin?.username ?? "not set up",
+    state.admin
+      ? "complete"
+      : "pending — run: ofi-ofo setup-token",
   ])
   for (const [name, ok, detail] of checks) {
     process.stdout.write(
       `${ok ? "ok  " : "warn"} ${name.padEnd(16)} ${detail}\n`
     )
-  }
-  if (!state.admin && state.setupToken) {
-    process.stdout.write(`\nsetup token: ${state.setupToken.token}\n`)
   }
 }
 

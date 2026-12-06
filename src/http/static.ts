@@ -59,6 +59,9 @@ export async function serveStatic(
   let body = await read(target)
   let file = target
   if (!body) {
+    // API paths are never SPA routes: let them fall through to the JSON 404
+    // instead of answering an agent or script with dashboard HTML.
+    if (/^\/(api|mcp|v1)(\/|$)/.test(pathname)) return false
     if (extname(pathname)) return false
     file = `${WEB_ROOT}index.html`
     body = await read(file)

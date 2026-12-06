@@ -56,13 +56,19 @@ function allowed(
   return caller.kind === "session"
 }
 
-async function send(res: ServerResponse, response: Response) {
+async function send(
+  res: ServerResponse,
+  response: Response,
+  head = false
+) {
   res.statusCode = response.status
   for (const [name, value] of response.headers) res.setHeader(name, value)
   const body = response.body ? Buffer.from(await response.arrayBuffer()) : null
   if (body) {
+    // HEAD mirrors the GET status and headers (including content-length)
+    // without sending the body.
     res.setHeader("content-length", String(body.length))
-    res.end(body)
+    res.end(head ? undefined : body)
   } else {
     res.end()
   }
@@ -81,11 +87,12 @@ export function requestHandler(
   }
 
   return async (req, res) => {
+    const head = req.method === "HEAD"
     let url: URL
     try {
       url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`)
     } catch {
-      await send(res, fail("Bad request", 400))
+      await send(res, fail("Bad request", 400), head)
       return
     }
 
@@ -100,11 +107,15 @@ export function requestHandler(
       let matched: { route: Route; params: Record<string, string> } | null =
         null
       const segments = url.pathname.split("/").filter(Boolean)
-      for (const { route, segments: pattern } of byMethod.get(req.method ?? "") ?? []) {
-        const params = matchPath(pattern, segments)
-        if (params) {
-          matched = { route, params }
-          break
+      // HEAD mirrors GET when a route has no explicit HEAD handler.
+      const methods = head ? ["HEAD", "GET"] : [req.method ?? ""]
+      findRoute: for (const method of methods) {
+        for (const { route, segments: pattern } of byMethod.get(method) ?? []) {
+          const params = matchPath(pattern, segments)
+          if (params) {
+            matched = { route, params }
+            break findRoute
+          }
         }
       }
 
@@ -112,7 +123,7 @@ export function requestHandler(
         if (!tunnel && (req.method === "GET" || req.method === "HEAD")) {
           if (await serveStatic(req, res, url.pathname)) return
         }
-        await send(res, fail("Not found", 404))
+        await send(res, fail("Not found", 404), head)
         return
       }
 
@@ -134,8 +145,20 @@ export function requestHandler(
           fail(
             unauthorized ? "Authentication is required." : "Not allowed.",
             unauthorized ? 401 : 403
-          )
+          ),
+          head
         )
+        return
+      }
+
+      if (head && matched.route.method === "GET" && matched.route.path === "/api/events") {
+        // Do not open an SSE subscription for a bodyless HEAD request.
+        res.writeHead(200, {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        })
+        res.end()
         return
       }
 
@@ -159,7 +182,8 @@ export function requestHandler(
             fail(
               read.tooLarge ? "Request body is too large." : "Invalid JSON.",
               read.tooLarge ? 413 : 400
-            )
+            ),
+            head
           )
           return
         }
@@ -181,10 +205,14 @@ export function requestHandler(
 
       const response = await matched.route.handler(ctx)
       if (response instanceof Response) {
-        await send(res, harden(response))
+        await send(res, harden(response), head)
       } else if (!res.writableEnded) {
         // A streaming handler (SSE) owns the response.
-        if (!res.headersSent) await send(res, new Response(null, { status: 204 }))
+        if (!res.headersSent) {
+          await send(res, new Response(null, { status: 204 }), head)
+        } else if (head) {
+          res.end()
+        }
       }
     } catch (error) {
       app.log.error("request failed", {
@@ -193,7 +221,7 @@ export function requestHandler(
         error: error instanceof Error ? error.message : String(error),
       })
       if (!res.headersSent) {
-        await send(res, json({ error: "Internal error" }, 500))
+        await send(res, json({ error: "Internal error" }, 500), head)
       } else {
         res.end()
       }

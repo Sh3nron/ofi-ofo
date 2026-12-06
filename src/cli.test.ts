@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, expect, it } from "vitest"
 import { parseCliArgs } from "./cli-args.ts"
+import { JsonStore } from "./store.ts"
 
 let dir: string | undefined
 
@@ -123,6 +124,35 @@ it("rejects an empty or unknown --tools list", () => {
   expect(result.status).toBe(1)
   expect(result.stderr).toContain("Unknown tool(s): sys_info")
   expect(cli("key", "list").stdout).toBe("")
+})
+
+it("doctor never prints the setup token, key token or Home Assistant token", () => {
+  const setupTokenResult = cli("setup-token")
+  const setupToken = setupTokenResult.stdout.trim()
+  expect(setupToken).toMatch(/^[A-Za-z0-9_-]{32}$/)
+
+  const created = cli("key", "create", "doctor-audit", "--tools", "system_info")
+  const keyToken = created.stdout.split("\n")[2] ?? ""
+  expect(keyToken).toMatch(/^ofo_key_/)
+
+  dir ??= mkdtempSync(join(tmpdir(), "ofi-ofo-cli-"))
+  const store = new JsonStore(dir)
+  store.mutate((state) => {
+    state.devices.homeAssistant = {
+      url: "http://homeassistant.example.test:8123",
+      token: "super-secret-home-assistant-token",
+      createdAt: 1,
+    }
+  })
+
+  const doctor = cli("doctor")
+  expect(doctor.status).toBe(0)
+  expect(doctor.stdout).toContain("setup")
+  expect(doctor.stdout).toContain("ofi-ofo setup-token")
+  expect(doctor.stdout).not.toContain(setupToken)
+  expect(doctor.stdout).not.toContain(keyToken)
+  expect(doctor.stdout).not.toContain("super-secret-home-assistant-token")
+  expect(doctor.stdout).not.toContain("setup token:")
 })
 
 it("creates and lists a scoped key", () => {
