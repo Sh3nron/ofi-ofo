@@ -50,8 +50,8 @@ shell. Run it on a trusted LAN and treat its keys like passwords.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
-    <img src="docs/assets/dashboard.png" alt="OFI OFO dashboard in the Violet light theme: top navigation, the most-used device cards with 24-hour sparklines, an activity-by-device ring, the Remote access card, an agent activity chart, and agent tiles." width="960">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-violet-dark.png">
+    <img src="docs/assets/overview-violet.png" alt="OFI OFO dashboard in the Violet light theme: top navigation, the most-used device cards with 24-hour sparklines, an activity-by-device ring, the Remote access card, an agent activity chart, and agent tiles." width="960">
   </picture>
 </p>
 
