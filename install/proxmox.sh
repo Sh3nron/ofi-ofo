@@ -662,8 +662,8 @@ install_inside_container() {
   printf '     agent. The New Agent sheet shows its ofo_... key once (copy it).\n'
   printf '  3. Copy the MCP URL from the same sheet, or from Settings > Remote access\n'
   printf '     (https://<route>.<tunnel-id>.opentunnel.xyz/mcp).\n'
-  printf '  4. In Alia (or any MCP client), go to Settings -> Integrations -> Add connection,\n'
-  printf '     paste that URL, and add the header:\n'
+  printf '  4. In your MCP client, add a custom MCP server with that URL and\n'
+  printf '     the header:\n'
   printf '       Authorization: Bearer <your ofo_... key>\n'
   printf '\nManage the gateway with:\n'
   printf '  pct exec %s -- systemctl status ofi-ofo\n' "$CTID"

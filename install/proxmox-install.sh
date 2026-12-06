@@ -483,7 +483,7 @@ print_summary() {
   printf '  Setup token: %s\n' "$setup_token_output"
   if [[ "$tunnel_enabled" == "true" ]]; then
     printf '\nOpenTunnel: enabled. The gateway is publishing its key-authenticated\n'
-    printf '  MCP/REST listener through OpenTunnel, so a cloud client such as Alia can\n'
+    printf '  MCP/REST listener through OpenTunnel, so a cloud-hosted MCP client can\n'
     printf '  reach it without port forwarding. The dashboard itself stays LAN-only.\n'
     printf '  The public MCP URL is shown under Settings > Remote access. To keep\n'
     printf '  this install LAN-only, turn Remote access off in Settings (or set\n'
@@ -495,8 +495,8 @@ print_summary() {
   printf '  2. Follow "Get set up" on the Overview: add a device, then create an\n'
   printf '     agent. The New Agent sheet shows its ofo_... key once, together with\n'
   printf '     a ready-to-paste config (MCP URL plus Authorization header).\n'
-  printf '  3. Paste that config into Alia or any MCP client, e.g. Settings ->\n'
-  printf '     Integrations -> Add connection, header Authorization: Bearer <key>.\n'
+  printf '  3. Paste that config into your MCP client as a custom MCP server\n'
+  printf '     (URL plus the header Authorization: Bearer <key>).\n'
   printf '\nUseful commands:\n'
   printf '  systemctl status ofi-ofo\n'
   printf '  journalctl -u ofi-ofo -f\n'

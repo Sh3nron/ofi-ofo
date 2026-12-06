@@ -48,10 +48,10 @@ function keyCaller(
   return {
     kind: "key",
     keyId: "key_1",
-    name: "Alia",
+    name: "Desktop assistant",
     role: "operator",
     tools: "*",
-    label: "Alia",
+    label: "Desktop assistant",
     ...overrides,
   }
 }

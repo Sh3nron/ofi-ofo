@@ -14,14 +14,14 @@ One install gives you:
   creating agent keys, and reading the audit log;
 - an **MCP server** at `/mcp` exposing the tools below;
 - an optional **OpenTunnel** connection that publishes MCP and REST at a
-  stable HTTPS hostname, so Alia (running in the cloud) can reach your LAN
+  stable HTTPS hostname, so a cloud-hosted MCP client can reach your LAN
   tools from anywhere — through NAT, CGNAT or a firewall, with no inbound
   ports opened and no port forwarding;
 - a **`/v1` REST API** guarded by per-agent keys, for Claude Code, Codex or
   scripts on your own machines.
 
-An MCP client (Alia is the reference client) connects to the gateway exactly
-like any other custom MCP server:
+Any MCP client connects to the gateway exactly like any other custom MCP
+server:
 
 ```text
 URL:    https://<route>.<tunnel-id>.opentunnel.xyz/mcp
@@ -29,7 +29,8 @@ Header: Authorization: Bearer ofo_<keyId>.<secret>
 ```
 
 The exact URL is shown in **Settings › Remote access** after sign-in.
-Per-bot approvals stay in Alia, on top of the gateway key's own scope.
+If your client has per-bot approvals, they apply on top of the gateway key's
+own scope.
 
 ## How it works, and where the trust boundary is
 
@@ -39,7 +40,7 @@ LAN browser ──► :7420  dashboard + /api + /mcp + /v1     (admin session or
                       ├── device tools (ADB, Home Assistant, HTTP, network)
                       └── audit log
                       ▲
-Alia Worker ──HTTPS──┐
+Cloud agent ──HTTPS──┐
                      │  OpenTunnel (blind TLS; TLS ends in the gateway)
                      └── :7421 loopback /mcp + /v1        (key only)
 ```
@@ -312,15 +313,28 @@ the gateway. A client's config needs two fields:
 - **Header:** `Authorization: Bearer ofo_<keyId>.<secret>` — the full token
   from the gateway, including the `ofo_` prefix and the dot.
 
-For **Alia**, open **Settings → Integrations** and add a custom MCP
-connection with those two fields, then save. Alia's bots get the gateway's
-tools under the usual app-connection rules, including per-bot approvals for
-write tools. Each bot approval is in addition to (never instead of) the
-gateway key's own role and tool allowlist.
+In your client, add a custom (remote) MCP server with those two fields, then
+save. For clients configured with JSON, the entry looks like this:
 
-Alia's existing custom MCP connection supports the `Authorization` header.
-It drops native image blocks when the same reply contains `structuredContent`,
-so full screenshot-driven desktop control through Alia has not been verified.
+```json
+{
+  "mcpServers": {
+    "ofi-ofo": {
+      "url": "http://<host>:7420/mcp",
+      "headers": { "Authorization": "Bearer ofo_<keyId>.<secret>" }
+    }
+  }
+}
+```
+
+The dashboard's **New Agent** sheet shows ready-to-paste versions of this with
+your real URL and key. If your client has per-bot approvals for write tools,
+each approval is in addition to (never instead of) the gateway key's own role
+and tool allowlist.
+
+Some clients drop native image blocks when the same reply also contains
+`structuredContent`. Screenshot-driven desktop control needs a client that
+keeps image content.
 
 ## Tools
 
@@ -457,7 +471,8 @@ Three kinds of caller exist, narrowest first:
 - **Agent key, `viewer` role** — bearer token `ofo_…`; may call only tools
   whose effect is `read`, and only within its tool allowlist.
 - **Agent key, `operator` role** — may also call `write` tools, still only
-  within its allowlist. This is the usual choice for the key Alia uses.
+  within its allowlist. This is the usual choice for an assistant that acts
+  on your devices.
 - **Admin session** — the dashboard login (username + password). Full
   access, including key and device management.
 
@@ -466,11 +481,11 @@ In the dashboard each key is an **Agent**; its role is shown as **Can view**
 grants live under that agent's **Access**.
 
 Each key carries a **tool allowlist**: either `*` (every enabled tool) or an
-explicit list of tool names. Prefer scoped keys: give Alia only the tools
-your bots need, and give local scripts (Claude Code, Codex) their own keys
-so you can revoke one without disturbing the others. Alia inherits exactly
-the scope of the key pasted into its custom-server header, plus Alia's own
-per-bot approval rules on top.
+explicit list of tool names. Prefer scoped keys: give each client only the
+tools it needs, and give local scripts (Claude Code, Codex) their own keys
+so you can revoke one without disturbing the others. A client inherits
+exactly the scope of the key pasted into its header, plus any per-bot
+approval rules of its own on top.
 
 Key tokens are `ofo_<keyId>.<secret>`, shown once at creation, stored as
 scrypt hashes, and revocable in the dashboard or with
@@ -543,9 +558,9 @@ Open **Settings › Remote access** (or `journalctl -u ofi-ofo` /
   action reconnects without restarting the whole gateway.
 
 While the tunnel is offline the dashboard and LAN `/v1` API keep working;
-only cloud (Alia) access is affected.
+only cloud access is affected.
 
-### Alia cannot connect, or gets 401/403
+### Your MCP client cannot connect, or gets 401/403
 
 - The header value must be exactly `Bearer ofo_<keyId>.<secret>` — full
   token, including the `ofo_` prefix and the dot. Tokens are shown once;

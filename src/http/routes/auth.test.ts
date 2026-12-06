@@ -58,7 +58,7 @@ describe("publicKey", () => {
   it("never exposes the hash or the prefix", () => {
     const key = publicKey({
       id: "key_1",
-      name: "Alia",
+      name: "Desktop assistant",
       prefix: "ofo_key_1",
       hash: "scrypt$secret",
       role: "operator",
@@ -67,7 +67,7 @@ describe("publicKey", () => {
     })
     expect(key).toEqual({
       id: "key_1",
-      name: "Alia",
+      name: "Desktop assistant",
       role: "operator",
       tools: "*",
       createdAt: 123,

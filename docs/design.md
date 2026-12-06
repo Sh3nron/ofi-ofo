@@ -21,8 +21,7 @@ One install gives the user:
 - an **`/v1` REST API** with per-agent keys, for Claude Code, Codex or a
   script running on the same machine.
 
-An MCP client (Alia is the reference client) reaches the gateway as a normal
-custom MCP connection:
+Any MCP client reaches the gateway as a normal custom MCP connection:
 
 ```text
 URL:    https://<route>.<tunnel-id>.opentunnel.xyz/mcp
@@ -40,7 +39,7 @@ LAN browser ──► :7420 dashboard + /v1 + /mcp        (admin session or key)
                     ├── device modules (ADB, Home Assistant, HTTP, network)
                     └── audit ledger
                     ▲
-Alia Worker ──HTTPS──┐
+Cloud agent ──HTTPS──┐
                     │  OpenTunnel (blind TLS, TLS ends in the gateway)
                     └── :7421 loopback /mcp + /v1   (key only, never the dashboard)
 ```
@@ -62,8 +61,9 @@ needs a key.
 - **Agent keys:** `ofo_<keyId>.<secret>`, stored as a scrypt hash. Shown once.
   Each key has a role (`operator` or `viewer`), a tool allowlist (or `*`) and
   a revoked flag. `viewer` keys can only call `read` tools.
-- **Cloud:** Alia authenticates with one of those keys and inherits its role
-  and allowlist. Per-bot approvals remain in Alia's app-tool rules. The
+- **Cloud:** a cloud-hosted MCP client authenticates with one of those keys
+  and inherits its role and allowlist. Any per-bot approvals the client has
+  apply on top of that scope. The
   gateway's own audit records caller, tool, outcome and duration.
 - **Tool defaults:** every tool is enabled unless turned off in the dashboard.
   Write tools are marked `effect: "write"`.

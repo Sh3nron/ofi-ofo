@@ -75,8 +75,8 @@ The controls snapshot lists supported visible control roles and short accessible
 
 Take a fresh snapshot before acting; pointer calls reject expired frames, invalid coordinates, or changed display geometry. A click, key press, or typing invalidates the previous frame. Screenshots can be downscaled to fit the gateway result limit. The companion protocol has no shell/script, clipboard, file transfer, modifier chord, or accessibility action operation. The older local `desktop_assist` tool still uses its separate X11 window target.
 
-For Alia, see the [custom MCP image limitation](operations.md#connecting-an-mcp-client).
+Your MCP client must keep native image content; see [Connecting an MCP client](operations.md#connecting-an-mcp-client).
 
 ## Verification coverage
 
-`npm test` includes an HTTPS loopback fixture for LAN-only pairing, token separation, key/target grants, lease expiry, native MCP image output, release, and revocation. From the checkout, `python3 -B -m unittest discover -s src/desktop` tests the companion's HTTPS validation, local takeover, and control privacy with fixtures. The native Linux controls reader was also exercised against two GTK applications in an isolated virtual X11 display and private D-Bus session. Those checks do not verify the full flow on a physical workstation, including native macOS and Windows capture/input or screenshot-driven use through Alia.
+`npm test` includes an HTTPS loopback fixture for LAN-only pairing, token separation, key/target grants, lease expiry, native MCP image output, release, and revocation. From the checkout, `python3 -B -m unittest discover -s src/desktop` tests the companion's HTTPS validation, local takeover, and control privacy with fixtures. The native Linux controls reader was also exercised against two GTK applications in an isolated virtual X11 display and private D-Bus session. Those checks do not verify the full flow on a physical workstation, including native macOS and Windows capture/input or screenshot-driven use through a real MCP client.
