@@ -170,6 +170,7 @@ export const adminRoutes: Route[] = [
           devices:
             state.devices.adb.length + (state.devices.homeAssistant ? 1 : 0),
           tools: ctx.app.tools.availableTo(ctx.caller, state.settings, state.home).length,
+          totalTools: ctx.app.tools.tools.length,
         },
         recent: ctx.app.audit.recent({ limit: 10 }),
         settings: state.settings,

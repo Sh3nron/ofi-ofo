@@ -691,7 +691,7 @@ input.sr-only {
   margin-bottom: 4px;
 }
 
-.screen > .card + .card {
+.screen-stack > .card + .card {
   margin-top: 18px;
 }
 
@@ -727,6 +727,16 @@ input.sr-only {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   margin-top: 2px;
+}
+
+.stat-sub {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.connect-note {
+  margin-top: 12px;
 }
 
 .url-row {

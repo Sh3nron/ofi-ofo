@@ -42,7 +42,7 @@
           />
         </svg>
         <p class="auth-brand-name">OFI OFO</p>
-        <p class="auth-brand-sub">Your network, as MCP tools.</p>
+        <p class="auth-brand-sub">One foot in, one foot out.</p>
       </div>
 
       <section
@@ -186,8 +186,8 @@
             />
           </svg>
           <div>
-            <p class="sidebar-brand-name">Local Gateway</p>
-            <p class="sidebar-brand-sub">one foot in, one foot out</p>
+            <p class="sidebar-brand-name">OFI OFO</p>
+            <p class="sidebar-brand-sub">One foot in, one foot out.</p>
           </div>
         </div>
 
@@ -292,7 +292,7 @@
             <div id="overview-loading" class="loading" role="status">
               Loading…
             </div>
-            <div id="overview-body" hidden>
+            <div id="overview-body" class="screen-stack" hidden>
               <div class="grid-stats">
                 <div class="card stat-card">
                   <p class="stat-label">Agent keys</p>
@@ -303,8 +303,9 @@
                   <p id="stat-devices" class="stat-value">—</p>
                 </div>
                 <div class="card stat-card">
-                  <p class="stat-label">Tools</p>
+                  <p class="stat-label">Tools available</p>
                   <p id="stat-tools" class="stat-value">—</p>
+                  <p id="stat-tools-total" class="stat-sub" hidden></p>
                 </div>
               </div>
 
@@ -354,7 +355,7 @@
                     <a href="#/agents">Create a key</a> first if you have not.
                   </li>
                 </ol>
-                <p id="connect-note" class="muted"></p>
+                <p id="connect-note" class="muted connect-note"></p>
               </section>
 
               <section class="card" aria-labelledby="recent-title">
@@ -405,7 +406,7 @@
             <div id="agents-loading" class="loading" role="status">
               Loading…
             </div>
-            <div id="agents-body" hidden>
+            <div id="agents-body" class="screen-stack" hidden>
               <section class="card" aria-labelledby="create-key-title">
                 <h2 id="create-key-title">Create key</h2>
                 <form id="key-create-form" novalidate>
@@ -505,7 +506,7 @@
             <div id="devices-loading" class="loading" role="status">
               Loading…
             </div>
-            <div id="devices-body" hidden>
+            <div id="devices-body" class="screen-stack" hidden>
               <section class="card" aria-labelledby="adb-title">
                 <div class="card-head">
                   <h2 id="adb-title">Android devices (ADB)</h2>
@@ -709,7 +710,7 @@
               </div>
             </div>
             <div id="tools-loading" class="loading" role="status">Loading…</div>
-            <div id="tools-body" hidden>
+            <div id="tools-body" class="screen-stack" hidden>
               <section class="card" aria-labelledby="tools-list-title">
                 <h2 id="tools-list-title" class="sr-only">Available tools</h2>
                 <div class="list-toolbar">
@@ -854,7 +855,7 @@
             <div id="settings-loading" class="loading" role="status">
               Loading…
             </div>
-            <div id="settings-body" hidden>
+            <div id="settings-body" class="screen-stack" hidden>
               <section class="card" aria-labelledby="general-title">
                 <h2 id="general-title">General</h2>
                 <form id="settings-form" novalidate>

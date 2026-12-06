@@ -457,13 +457,15 @@ function auditResultCell(entry) {
     : h("span", { class: "fail-text", text: "Failed" })
 }
 
+const OVERVIEW_RECENT = 4
+
 function renderRecent() {
   const body = $("#recent-body")
   if (!body) return
   body.replaceChildren()
   const entries = (state.overview && state.overview.recent) || []
   $("#recent-empty").hidden = entries.length > 0
-  for (const entry of entries.slice(0, 10)) {
+  for (const entry of entries.slice(0, OVERVIEW_RECENT)) {
     body.append(
       h(
         "tr",
@@ -494,10 +496,18 @@ async function renderOverview() {
           ? counts.adbDevices
           : undefined
     const tools = counts.tools !== undefined ? counts.tools : undefined
+    const totalTools =
+      counts.totalTools !== undefined ? counts.totalTools : undefined
     $("#stat-keys").textContent = keys !== undefined ? String(keys) : "—"
     $("#stat-devices").textContent =
       devices !== undefined ? String(devices) : "—"
     $("#stat-tools").textContent = tools !== undefined ? String(tools) : "—"
+    const toolsTotal = $("#stat-tools-total")
+    if (toolsTotal) {
+      toolsTotal.textContent =
+        totalTools !== undefined ? "of " + totalTools + " built-in tools" : ""
+      toolsTotal.hidden = totalTools === undefined
+    }
 
     const meta = []
     if (data.version) meta.push("Version " + data.version)
@@ -1766,7 +1776,7 @@ function handleAuditEvent(entry) {
   if (!entry || typeof entry !== "object") return
   if (state.overview && Array.isArray(state.overview.recent)) {
     state.overview.recent.unshift(entry)
-    state.overview.recent = state.overview.recent.slice(0, 10)
+    state.overview.recent = state.overview.recent.slice(0, OVERVIEW_RECENT)
     if (state.screen === "overview") renderRecent()
   }
   if (state.screen !== "audit" || !state.auditFilters) return

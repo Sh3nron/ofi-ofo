@@ -471,6 +471,8 @@ describe("local gateway over HTTP", () => {
     const overview = await call("/api/overview")
     expect(overview.status).toBe(200)
     expect((overview.json.counts as { keys: number }).keys).toBe(3)
+    const counts = overview.json.counts as { tools: number; totalTools: number }
+    expect(counts.totalTools).toBeGreaterThanOrEqual(counts.tools)
     expect((overview.json.tunnel as { state: string }).state).toBe("disabled")
 
     const controller = new AbortController()
