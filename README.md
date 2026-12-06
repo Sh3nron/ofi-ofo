@@ -79,7 +79,9 @@ approved NAS mount.
 
 Pick the path that matches the machine you want to run it on. The public
 one-line installers fetch the current `main` branch. The systemd and Docker
-installers are idempotent and leave your data alone when they update code.
+installers are idempotent, leave your data alone when they update code, and
+roll back a failed update. Tested on Debian 12/13 and Ubuntu 22.04/24.04
+(amd64).
 
 ### Debian or Ubuntu LXC, VM, or host (systemd)
 
@@ -121,13 +123,18 @@ The installer asks before installing Docker, then runs Compose from
 
 ```sh
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
+
+# LAN-only first run (recommended before you claim the dashboard):
+OFIOFO_TUNNEL=0 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
 ```
 
 Compose deliberately uses **host networking**, because ADB, Wake-on-LAN, and
-other LAN features need the host's network. State lives in the
-`ofi-ofo-data` volume. The one-line installer starts with OpenTunnel enabled;
-to stay LAN-only, use the manual Compose path below with `OFIOFO_TUNNEL=0`,
-or stop the tunnel in **Settings → Tunnel** after installation.
+other LAN features need the host's network. State lives in the fixed
+`ofi-ofo-data` volume under the fixed `ofi-ofo` Compose project, regardless
+of the install directory. When supplied, `OFIOFO_TUNNEL` and `OFIOFO_BIND`
+are saved to `/opt/ofi-ofo/.env` (mode 0644) for Compose and kept on updates;
+the dashboard port remains 7420. To turn the tunnel off
+after the fact, use **Settings → Tunnel** in the dashboard.
 
 Prefer to run Compose yourself?
 
@@ -135,7 +142,10 @@ Prefer to run Compose yourself?
 git clone https://github.com/Sh3nron/ofi-ofo.git
 cd ofi-ofo
 docker compose up -d --build --wait
-# LAN-only: OFIOFO_TUNNEL=0 docker compose up -d --build --wait
+# LAN-only:
+OFIOFO_TUNNEL=0 docker compose up -d --build --wait
+# if Docker needs sudo:
+sudo env OFIOFO_TUNNEL=0 docker compose up -d --build --wait
 docker compose exec -T ofi-ofo node src/main.ts setup-token
 ```
 

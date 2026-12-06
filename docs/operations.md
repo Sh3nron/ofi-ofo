@@ -66,10 +66,14 @@ Alia Worker ──HTTPS──┐
 
 OFI OFO is public on GitHub. The one-line installers fetch the current
 `main` branch over HTTPS, and you can read any script before running it by
-opening its URL in a browser or downloading it first. The systemd and Docker
-installers are idempotent: re-running them updates the code and restarts the
-service without touching keys, devices, audit history, or the tunnel
-identity.
+opening its URL in a browser or downloading it first. Both scripts parse the
+whole file before executing, so a truncated download does nothing. The
+systemd and Docker installers are idempotent: re-running them updates the
+code and restarts the service without touching keys, devices, audit history,
+or the tunnel identity. They check DNS for `github.com` before downloading
+unless `OFIOFO_ARCHIVE` is set.
+
+Tested on Debian 12/13 and Ubuntu 22.04/24.04 (amd64).
 
 Choose the path that matches the machine you want to use. If you are unsure,
 start with **Option A** on any Debian or Ubuntu guest, or **Option C** if
@@ -95,15 +99,17 @@ If you are not already root, use `sudo bash proxmox-install.sh` instead. If
 The installer updates apt, installs the Android (`adb`), document, media, and
 OpenSSH helpers, then ensures Node.js 26 is present (an existing supported
 22.18+/24/26 runtime is reused), creates the `ofi` service user, a hardened
-`ofi-ofo.service`, and `/etc/ofi-ofo.env`. State lives in
-`/var/lib/ofi-ofo`; the code lives in `/opt/ofi-ofo`.
+`ofi-ofo.service`, and `/etc/ofi-ofo.env`. It installs `curl` itself if it is
+missing, and checks DNS for `github.com` before downloading unless
+`OFIOFO_ARCHIVE` is set. State lives in `/var/lib/ofi-ofo`; the code lives
+in `/opt/ofi-ofo`.
 
 If the systemd installer is already present and you only want to update,
 re-run the same two commands. The installer downloads the current source,
-runs `npm ci --omit=dev` in a staging directory, and swaps it in. If the new
-version fails its health check, the previous code stays in a
-`/opt/ofi-ofo.backup.<timestamp>` directory and the installer stops with the
-backup path in its error output.
+runs `npm ci --omit=dev` in a staging directory, and swaps it in. It then
+health-checks the configured bind address and port; if the new version does
+not become healthy, it automatically restores the previous code and restarts
+the service.
 
 ### Option B — Proxmox VE node wrapper
 
@@ -111,6 +117,9 @@ Run this as root on the **Proxmox node**, outside the guest:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox.sh)"
+
+# unattended, with an explicit container ID:
+OFIOFO_ASSUME_YES=1 OFIOFO_CTID=123 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox.sh)"
 ```
 
 The script follows the usual community-scripts flow: it asks for the
@@ -138,6 +147,11 @@ An advanced page then toggles: unprivileged container (default on), nesting
 on host boot (default on), start after create and install immediately
 (default on), and tags (default `ofi;ofo`).
 
+For unattended runs, set `OFIOFO_ASSUME_YES=1` to accept every default and
+`OFIOFO_CTID` to choose the container ID (otherwise the next free ID is
+used). Download the script and run `bash proxmox.sh --help` for the full
+list of arguments and variables.
+
 The script refuses to reuse an existing container ID without asking, and
 never deletes anything. To test a branch or tag instead of `main`:
 
@@ -158,6 +172,9 @@ asks before installing Docker with Docker's official
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
+
+# LAN-only first run:
+OFIOFO_TUNNEL=0 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
 ```
 
 For unattended runs:
@@ -169,14 +186,18 @@ OFIOFO_ASSUME_YES=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3n
 
 It fetches the repo to `/opt/ofi-ofo` (override with
 `OFIOFO_INSTALL_DIR`), then runs `docker compose up -d --build` and waits for
-the health endpoint. The compose file uses **host networking** — the gateway
+the health endpoint. When supplied, `OFIOFO_TUNNEL` and `OFIOFO_BIND` are
+saved to `<install-dir>/.env` (mode 0644) for the first start and kept on
+updates; an existing `.env` is never overwritten. The Compose project is
+fixed as `ofi-ofo` and the volume as `ofi-ofo-data`, independent of the
+checkout or install directory. The compose file uses **host networking** — the gateway
 must see your LAN (ADB phones, Wake-on-LAN broadcasts), so it shares the
-host's network and binds port 7420 on the host directly. State lives in the
-named volume `ofi-ofo-data`. The compose file contains a commented
-bridge-network alternative if you would rather publish `7420:7420` and
-accept limited LAN reach. Compose enables OpenTunnel on a fresh install; for
-a LAN-only start, use `OFIOFO_TUNNEL=0 docker compose up -d --build` from a
-checkout, or stop the tunnel in **Settings → Tunnel** after installation.
+host's network and binds port 7420 on the host directly. The compose file
+contains a commented bridge-network alternative if you would rather publish
+`7420:7420` and accept limited LAN reach.
+
+On update, the installer health-checks the configured dashboard bind and port
+and automatically restores the previous code if the new version fails.
 
 To run Compose from a checkout instead:
 
@@ -184,7 +205,10 @@ To run Compose from a checkout instead:
 git clone https://github.com/Sh3nron/ofi-ofo.git
 cd ofi-ofo
 docker compose up -d --build --wait
-# LAN-only: OFIOFO_TUNNEL=0 docker compose up -d --build --wait
+# LAN-only:
+OFIOFO_TUNNEL=0 docker compose up -d --build --wait
+# if Docker needs sudo:
+sudo env OFIOFO_TUNNEL=0 docker compose up -d --build --wait
 docker compose exec -T ofi-ofo node src/main.ts setup-token
 ```
 
@@ -212,27 +236,24 @@ unit installed by these commands. For an environment file, copy
 
 ### Advanced: offline or pinned installs
 
-Set `OFIOFO_REF` to a branch or tag instead of `main` when you want a
-specific revision. The value is validated and used for both the installer
-and the source archive:
+Set `OFIOFO_REF` to a branch, tag, or commit instead of `main` when you
+want a specific revision. The value is validated and used to fetch both the
+installer and the source archive at that ref:
 
 ```bash
 OFIOFO_REF=my-branch bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/my-branch/install/proxmox-install.sh)"
 ```
 
-If the guest cannot reach GitHub, make an archive from a checkout you trust
-and pass its absolute path to the systemd installer. The archive must be a
-gzip tarball with one top-level source directory:
+If the guest or host cannot reach GitHub, make an archive from a checkout you
+trust and pass its absolute path to the systemd or Docker installer. The
+archive must be a gzip tarball with one top-level source directory:
 
 ```bash
 archive="$(pwd)/ofi-ofo-source.tar.gz"
 git archive --format=tar.gz --prefix=ofi-ofo/ -o "$archive" HEAD
 sudo env OFIOFO_ARCHIVE="$archive" bash install/proxmox-install.sh
+sudo env OFIOFO_ARCHIVE="$archive" bash install/docker.sh
 ```
-
-The Docker installer supports the same pinned `OFIOFO_REF`; it always needs
-to download the source archive, so use a checkout and
-`docker compose up -d --build` for a fully offline Docker install.
 
 ### Where things live
 
@@ -240,7 +261,7 @@ to download the source archive, so use a checkout and
 | --- | --- | --- | --- |
 | Code | `/opt/ofi-ofo` | Your checkout, or `/opt/ofi-ofo` from the installer | Your checkout |
 | Data (keys, devices, audit, tunnel identity) | `/var/lib/ofi-ofo` | Compose volume `ofi-ofo-data` at `/data` | `~/.ofi-ofo` by default |
-| Environment | `/etc/ofi-ofo.env` (0600, root) | `docker-compose.yml` | Shell environment or `.env` passed with `--env-file` |
+| Environment | `/etc/ofi-ofo.env` (0600, root) | `docker-compose.yml` plus `<install-dir>/.env` (0644) | Shell environment or `.env` passed with `--env-file` |
 | Service | systemd unit `ofi-ofo` | Compose service `ofi-ofo` | Foreground process |
 | Logs | `journalctl -u ofi-ofo` | `docker compose logs -f` | Terminal |
 
@@ -610,9 +631,10 @@ CLI key commands edit the state file offline; stop the gateway before using them
 
 Updates replace the **code** only. Keys, devices, audit history and the
 tunnel identity live in the data directory/volume and are never touched by
-an update. If anything goes wrong mid-update, the installers keep the
-previous code in a `*.backup.<timestamp>` directory next to the install
-until the new version passes its health check.
+an update. The systemd and Docker installers health-check the configured
+dashboard bind and port; if the new code does not become healthy, they
+automatically restore the previous code from a `*.backup.<timestamp>`
+directory and restart it.
 
 ### Debian or Ubuntu systemd installer
 
@@ -646,10 +668,11 @@ npm ci --omit=dev
 
 ### Backup first
 
-Stop the gateway, then back up the active data directory or Compose
-volume, as listed under [Where things live](#where-things-live). Backups
-can include Home Assistant tokens and SSH private keys. Preserve the
-gateway user's ownership and file permissions when restoring.
+Stop the gateway, then back up the active data directory or the
+`ofi-ofo-data` Compose volume, as listed under
+[Where things live](#where-things-live). Backups can include Home Assistant
+tokens and SSH private keys. Preserve the gateway user's ownership and file
+permissions when restoring.
 
 ### Uninstall
 
@@ -657,7 +680,8 @@ gateway user's ownership and file permissions when restoring.
 
 ```bash
 systemctl disable --now ofi-ofo
-rm /etc/systemd/system/ofi-ofo.service /etc/ofi-ofo.env
+rm -f /etc/systemd/system/ofi-ofo.service /etc/ofi-ofo.env
+systemctl daemon-reload
 rm -rf /opt/ofi-ofo
 # keep or delete your data deliberately:
 rm -rf /var/lib/ofi-ofo          # deletes keys, devices, tunnel identity
@@ -670,11 +694,13 @@ pct destroy <CTID>
 
 ```bash
 cd /opt/ofi-ofo        # or your checkout / install directory
-docker compose down        # add -v to also delete the data volume (keys, devices, identity)
+docker compose down        # add -v to also delete the fixed ofi-ofo-data volume
 rm -rf /opt/ofi-ofo
 ```
 
-Docker itself is left installed; remove it with your distro's usual
+The Compose project is fixed as `ofi-ofo` and its volume as `ofi-ofo-data`,
+so `docker compose down -v` removes the same state wherever the checkout
+lives. Docker itself is left installed; remove it with your distro's usual
 procedure if you no longer need it.
 
 ## Environment variables
@@ -700,6 +726,22 @@ Tool-specific variables are read at call time:
 | --- | --- |
 | `OFIOFO_WHISPER_MODEL` | Absolute path to a local ggml model for `local_transcribe_recording`; unset disables that tool with an `unavailable` result. |
 | `OFIOFO_COMPANION_*` | Gateway-side secret named by a browser or photos target's `tokenEnv`. The target config stores only the variable name, never the value. |
+
+Installer variables (run each script with `--help` for its exact list):
+
+| Variable | Installer | Meaning |
+| --- | --- | --- |
+| `OFIOFO_REF` | all | Branch, tag, or commit to install (default `main`). |
+| `OFIOFO_ARCHIVE` | systemd, Docker | Absolute path to a local `ofi-ofo` `.tar.gz` instead of downloading from GitHub. |
+| `OFIOFO_INSTALL_DIR` | Docker | Install directory (default `/opt/ofi-ofo`; must be absolute). |
+| `OFIOFO_TUNNEL` | Docker | `0` for a LAN-only first run, `1` to publish through OpenTunnel (default `1`). Saved to `<install-dir>/.env`. |
+| `OFIOFO_BIND` | Docker | Dashboard bind address (default `0.0.0.0`). Saved to `<install-dir>/.env`. |
+| `OFIOFO_ASSUME_YES` | Docker, Proxmox wrapper | `1` to accept prompts/defaults without asking. |
+| `OFIOFO_CTID` | Proxmox wrapper | Container ID for unattended runs (default: next free ID). |
+| `NO_COLOR` | all | Non-empty value disables terminal colour. |
+
+The Docker installer writes only `OFIOFO_TUNNEL` and `OFIOFO_BIND` to
+`<install-dir>/.env`; the Compose dashboard port remains fixed at 7420.
 
 The systemd installer and the shipped Compose file enable OpenTunnel for
 fresh installs. To keep a checkout-based Compose deployment local, use
