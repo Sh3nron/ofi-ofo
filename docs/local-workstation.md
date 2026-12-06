@@ -9,7 +9,7 @@ discovery via `home_list_devices` has its own grant and does not grant tool acce
 
 ## Architecture
 
-```
+```text
 cloud/LAN agent ──MCP/REST (scoped key)──► gateway
                                              │
         per-tool + per-target grants ────────┤  ToolContext.home.targets
@@ -40,6 +40,7 @@ Shared rules for the local tools shown above (see
   confirmed (submitted, accepted, published artifact id, bounded
   snapshot) and never upgrades that into a claim about the physical or
   application-level effect.
+
 ## Target kinds and tools
 
 | Kind | Owner-configured fields | Tools |

@@ -23,13 +23,13 @@ installs or downloads any of them.
 
 Debian/Ubuntu:
 
-```
+```sh
 sudo apt install ffmpeg
 ```
 
 macOS:
 
-```
+```sh
 brew install ffmpeg
 ```
 
@@ -40,7 +40,7 @@ install a package that provides it) so the `whisper-cli` binary is on the
 gateway host's `PATH`, for example by building the upstream project and
 installing its binary:
 
-```
+```sh
 git clone https://github.com/ggml-org/whisper.cpp
 cd whisper.cpp
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -115,7 +115,7 @@ ungranted or non-workspace `targetId` fails before anything is opened.
    make ffmpeg fetch a network URL or follow references to other files
    (the private input sits alone in its temporary directory besides):
 
-   ```
+   ```text
    ffmpeg -protocol_whitelist file,pipe -format_whitelist <demuxer> -nostdin -v error -threads 1 -i <private-input> [-ss <startSeconds>] -t 60 -vn -ac 1 -ar 16000 -c:a pcm_s16le -f wav -y <private-wav>
    ```
 
@@ -127,7 +127,7 @@ ungranted or non-workspace `targetId` fails before anything is opened.
    `OFIOFO_WHISPER_MODEL`, writing segment JSON to a private generated
    path, again with a fixed argument list:
 
-   ```
+   ```text
    whisper-cli -m <OFIOFO_WHISPER_MODEL> -f <private-wav> -oj -of <private-prefix> -np
    ```
 

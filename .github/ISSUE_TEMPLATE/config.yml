@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Sh3nron/ofi-ofo/security/advisories/new
+    about: Private vulnerability reporting. Do not open a public issue for security problems.
+  - name: Read the operator guide
+    url: https://github.com/Sh3nron/ofi-ofo/blob/main/docs/operations.md
+    about: Install, first run, keys, tools, troubleshooting, updates, and uninstall.
+  - name: Read the contributing guide
+    url: https://github.com/Sh3nron/ofi-ofo/blob/main/CONTRIBUTING.md
+    about: Development setup, tests, CI, and pull-request expectations.

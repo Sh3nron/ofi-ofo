@@ -141,7 +141,7 @@ the budget.
   directory, or is the filesystem root is refused with a generic error.
 - **Fixed, read-only argv.** Every invocation is exactly:
 
-  ```
+  ```sh
   git --no-optional-locks -c core.fsmonitor=false -C <configured-root> --literal-pathspecs status --porcelain=v1 -z --untracked-files=all -- <paths…>
   git --no-optional-locks -c core.fsmonitor=false -C <configured-root> --literal-pathspecs diff [--cached] --no-ext-diff --no-textconv --no-color -- <path>
   ```

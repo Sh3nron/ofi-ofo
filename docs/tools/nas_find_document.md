@@ -100,7 +100,7 @@ proof that no other document matches.
 PDF support uses the trusted local **`pdftotext`** binary, invoked through
 the gateway's no-shell `exec` with a fixed argument list:
 
-```
+```sh
 pdftotext - -
 ```
 

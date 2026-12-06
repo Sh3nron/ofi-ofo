@@ -1,15 +1,18 @@
 # Contributing to OFI OFO
 
+[Docs index](docs/README.md) · [Code of Conduct](CODE_OF_CONDUCT.md) ·
+[Security](SECURITY.md)
+
 ## Set up a development checkout
 
 Use Node 26 (`nvm use`), Node 24, or Node 22.18 or later in the 22.x line. Install dependencies with `npm ci` so the checkout uses the committed lockfile. Update `package-lock.json` alongside any dependency changes.
 
-For a local instance that won't use your regular gateway state or contact OpenTunnel:
+For a local instance that does not use your regular gateway state or contact OpenTunnel:
 
 ```sh
 export OFIOFO_DATA_DIR="$(mktemp -d)"
 export OFIOFO_TUNNEL=0
-npm run dev -- --bind 127.0.0.1
+npm run dev -- serve --bind 127.0.0.1
 ```
 
 The dashboard is at <http://127.0.0.1:7420/>. If a gateway is already running, set `OFIOFO_PORT` and `OFIOFO_TUNNEL_PORT` to unused ports before starting the development instance.
@@ -44,7 +47,7 @@ transport change doesn't change what a key can see or do.
 
 CI runs on pull requests, pushes to `main`, and manual dispatches. It checks the advertised Node release lines, runs the gateway CLI and the browser companion entry points, and tests the browser and Python desktop companions using fixtures. It also checks Docker Compose and the systemd guest installer. Both deployment checks bind the dashboard to loopback and disable OpenTunnel.
 
-The systemd smoke test installs and reinstalls on a disposable GitHub-hosted Ubuntu 24.04 VM. On public upstream `main` pushes and manual runs it downloads the raw installer and anonymous source archive at the workflow commit. Private runs and PRs instead use the installer and a Git archive from the authenticated checkout. To reproduce that path on a **fresh, disposable Debian or Ubuntu systemd VM**, from the checkout run:
+The systemd smoke test installs and reinstalls on a disposable GitHub-hosted Ubuntu 24.04 VM. On pushes to `main` and manual runs, it downloads the raw installer and source archive at the workflow commit. Pull requests and forks use the installer and a Git archive from the checked-out commit instead. To reproduce that path on a **fresh, disposable Debian or Ubuntu systemd VM**, from the checkout run:
 
 ```sh
 archive="$(mktemp)"
@@ -53,6 +56,12 @@ bash .github/scripts/smoke-systemd.sh install/proxmox-install.sh "$(git rev-pars
 rm -f "$archive"
 ```
 
-For the guest installer itself, `OFIOFO_ARCHIVE` is an opt-in absolute path to a trusted local gzip tar archive with a single top-level source directory. As with the GitHub path, the installer runs as root and installs dependencies from that source; use an archive you trust. With `OFIOFO_ARCHIVE` unset it uses the normal anonymous GitHub archive URL for `OFIOFO_REF` (default `main`). The smoke test supplies its own environment file, so it does not exercise default config generation, OpenTunnel registration, Proxmox provisioning, Debian package differences, or real workstation/browser access.
+For the guest installer itself, `OFIOFO_ARCHIVE` is an opt-in absolute path to a trusted local gzip tar archive with a single top-level source directory. As with the GitHub path, the installer runs as root and installs dependencies from that source; use an archive you trust. With `OFIOFO_ARCHIVE` unset it uses the GitHub archive URL for `OFIOFO_REF` (default `main`). The smoke test supplies its own environment file, so it does not exercise default config generation, OpenTunnel registration, Proxmox provisioning, Debian package differences, or real workstation/browser access.
 
-`Release gate` is the stable aggregate CI status: its dependencies must all succeed. Requiring that status for merges is a separate GitHub branch protection or ruleset setting. After a visibility change, dispatch CI on `main` to exercise the anonymous download path.
+`Release gate` is the stable aggregate CI status: its dependencies must all succeed. Requiring that status for merges is a separate GitHub branch protection or ruleset setting.
+
+## Reporting security issues
+
+Do not open a public issue for a vulnerability. Use
+[private vulnerability reporting](https://github.com/Sh3nron/ofi-ofo/security/advisories/new)
+as described in [SECURITY.md](SECURITY.md).

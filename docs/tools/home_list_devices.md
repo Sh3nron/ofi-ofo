@@ -31,7 +31,7 @@ list everything the caller may use.
 | Input | Type | Meaning |
 | --- | --- | --- |
 | `room` | string, optional | Configured room **display name**, for example `"Living Room"`. Surrounding whitespace is trimmed and the match is **case-insensitive and exact** — `"kitchen"` matches the room `Kitchen`, but `"Kit"` and `"Kitchen North"` do not. It is not a room slug or id. At most 100 characters, using display-name characters only (no path separators, colons or control characters). |
-| `kind` | string, optional | Device kind, one of `entity`, `scene`, `android`, `camera`, `media`, `speaker`, `printer`, `nas`. |
+| `kind` | string, optional | Device kind, one of `entity`, `scene`, `android`, `camera`, `media`, `speaker`, `printer`, `nas`, `workspace`, `browser`, `desktop`, `remote_desktop`, `photos`, `repo`. |
 
 Anything else is rejected as invalid input, as is a missing home
 configuration (the tool reports `unavailable` when home tools are not
@@ -65,7 +65,7 @@ configured).
 | `id` | Stable public target id configured in the gateway. Pass it to the other home tools. It does not change when the target is renamed. |
 | `name` | Configured display name. Renaming a target changes this, never its `id`. |
 | `room` | Configured room display name. The `room` filter matches this value. |
-| `kind` | Target kind: `entity`, `scene`, `android`, `camera`, `media`, `speaker`, `printer` or `nas`. |
+| `kind` | Target kind: `entity`, `scene`, `android`, `camera`, `media`, `speaker`, `printer`, `nas`, `workspace`, `browser`, `desktop`, `remote_desktop`, `photos` or `repo`. |
 | `capabilities` | Public capability labels for the kind (below). For `media`, these are the target's configured supported actions. |
 
 Entries are returned in a deterministic order — by `room`, then `name`
@@ -85,6 +85,12 @@ order.
 | `speaker` | `announce` |
 | `printer` | `submit_job` |
 | `nas` | `find_document` |
+| `workspace` | `pick_file`, `read_artifact`, `document_process`, `transcribe_recording`, `query_table`, `video_clip`, `archive_inspect`, `compare_documents`, `video_contact_sheet`, `search_mail_archive`, `redact_document`, `ebook_lookup`; plus `restore_file` and `verify_copy` when the target has a `root`, and `import_photos` when it has a `photoDeviceId` |
+| `browser` | `read_shared_tab`, `control` |
+| `desktop` | `inspect`, `press_key`, `type_text`, `screenshot` |
+| `remote_desktop` | `snapshot`, `read_controls`, `move`, `click`, `key`, `type` |
+| `photos` | `find_photos` |
+| `repo` | `repo_review` |
 
 Capabilities describe what the other home tools can do with the public
 `id`; they reveal nothing about how the target is reached internally.

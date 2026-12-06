@@ -139,7 +139,7 @@ restart the dedicated relay.
 The companion is `companion/browser.mjs` (Node ≥ 22, no dependencies):
 
 ```sh
-OFIOFO_BROWSER_TOKEN='<32+ random chars>' \
+OFIOFO_COMPANION_BROWSER_TOKEN='<32+ random chars>' \
 OPENCODE_BROWSER_HOME=~/.config/ofi-browse \
 OPENCODE_BROWSER_PORT=20001 \
 node companion/browser.mjs
@@ -148,7 +148,7 @@ node companion/browser.mjs
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `OFIOFO_BROWSER_TOKEN` | *(required)* | Shared bearer token; the gateway resolves its name from the browser target's `tokenEnv` (fallback `OFIOFO_COMPANION_BROWSER_TOKEN`). |
+| `OFIOFO_BROWSER_TOKEN` | *(required)* | Shared bearer token the companion requires. `OFIOFO_COMPANION_BROWSER_TOKEN` is accepted as a fallback, which lets both processes use the same variable name. |
 | `OFIOFO_BROWSER_HOST` / `--host` | `127.0.0.1` | Bind address. Loopback only unless TLS is configured. |
 | `OFIOFO_BROWSER_PORT` / `--port` | `7431` | Companion listen port. |
 | `OFIOFO_BROWSER_TLS_CERT` / `OFIOFO_BROWSER_TLS_KEY` (`--tls-cert/-key`) | — | Required together for any non-loopback bind; the companion refuses to start off-host without them. |
@@ -174,7 +174,7 @@ loopback bind.
       "room": "Office",
       "kind": "browser",
       "endpoint": "http://127.0.0.1:7431",
-      "tokenEnv": "OFIOFO_BROWSER_TOKEN",
+      "tokenEnv": "OFIOFO_COMPANION_BROWSER_TOKEN",
       "origins": ["https://example.com", "https://app.example.com"]
     }
   ],
@@ -202,12 +202,6 @@ Notes:
 - A `viewer` key can only ever call the read tool (gateway policy blocks
   write effects for viewers regardless of grants); an `operator` key still
   needs the explicit `browser_control` grant above.
-- Wiring (integrator, shared files this feature does not own): import
-  `tools` from `src/home/browser.ts` in `src/tools/index.ts`, and set
-  `home.principal` from the caller in `src/tools/execute.ts` so leases are
-  per-key. Until `principal` is wired, the gateway sends a shared
-  `ofi-gateway` principal — grants still gate access, but lease exclusivity
-  is then gateway-wide rather than per-key.
 
 ## Tool contracts
 
@@ -347,5 +341,4 @@ test). Not verified live: toolbar lend/reclaim of a pre-existing user tab
 (the published extension exposes `__opencodeBrowserTest.toolbarClick` only
 in `OPENCODE_BROWSER_TEST_HOOKS` builds, and browser-toolbar clicks are
 not reachable via CDP/Playwright page APIs — revoke logic is covered by
-the fake-upstream tests), Firefox/BiDi, and the integrator wiring noted
-under gateway configuration.
+the fake-upstream tests) and Firefox/BiDi.

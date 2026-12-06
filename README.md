@@ -1,107 +1,271 @@
 <p align="center">
-  <img src="src/web/favicon.svg" alt="" width="80" height="80">
+  <img src="docs/assets/brand-mark.svg" alt="OFI OFO" width="88" height="88">
 </p>
 
 <h1 align="center">OFI OFO</h1>
 
 <p align="center">
-  <strong>One foot in, one foot out.</strong><br>
-  A self-hosted MCP gateway for the devices on your network.
+  <strong>Your network, as MCP tools.</strong><br>
+  One foot in, one foot out.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sh3nron/ofi-ofo/actions/workflows/ci.yml"><img src="https://github.com/Sh3nron/ofi-ofo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/operations.md">Operator guide</a> ·
-  <a href="docs/design.md">Architecture &amp; API</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="SECURITY.md">Security</a>
+  <a href="https://github.com/Sh3nron/ofi-ofo/actions/workflows/ci.yml"><img src="https://github.com/Sh3nron/ofi-ofo/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Sh3nron/ofi-ofo" alt="License"></a>
 </p>
 
-Run OFI OFO on a spare mini-PC, a NAS, or a Proxmox container. Pair devices in the dashboard, give each agent a scoped key, and connect over standard [MCP](https://modelcontextprotocol.io/) or REST. An optional [OpenTunnel](https://opentunnel.xyz) connection lets cloud clients reach the gateway without inbound port forwarding.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#60-second-path-to-your-first-mcp-call">First MCP call</a> ·
+  <a href="docs/operations.md">Operator guide</a> ·
+  <a href="docs/design.md">Architecture &amp; API</a> ·
+  <a href="docs/README.md">All docs</a>
+</p>
 
-> **Pre-release.** The one-line installers require anonymous access to the repository. The [operator guide](docs/operations.md#option-d--authenticated-checkout) also covers installation from an authenticated checkout or a local archive.
+OFI OFO is a self-hosted [MCP](https://modelcontextprotocol.io/) gateway for
+the devices on your own network. Run it on a spare mini-PC, a NAS, a Proxmox
+LXC, or a Docker host. Pair the things you already own, then give each agent
+a key that can reach only the tools you choose.
+
+It runs as one Node process with a web dashboard. Agents connect over
+standard **Streamable HTTP MCP** at `/mcp` or a small REST API at `/v1`.
+Every call is checked against the key's role, tool allowlist, and (for home,
+workstation, and SSH tools) per-target or per-action grants, then recorded in
+an audit log.
+There is no arbitrary shell, and no inbound port is required: an optional
+outbound [OpenTunnel](https://opentunnel.xyz) connection gives cloud clients
+a stable HTTPS URL.
+
+**Who it is for:** homelabs and single-owner networks that want an AI agent
+to check a phone, read a sensor, print a PDF, search a NAS, or run one
+approved SSH action — without exposing the whole LAN to the internet.
+
+**Who it is not for:** multi-tenant hosting, untrusted users, or a public
+shell. Run it on a trusted LAN and treat its keys like passwords.
+
+> **Status: 0.1.0.** The gateway, installers, and main device tools are
+> covered by automated tests. Companions and desktop capture have narrower
+> verification, described in [the guides](docs/README.md). Expect a young
+> project and pin a known commit for important deployments.
+
+<!--
+Dashboard screenshot placeholder. The dashboard agent supplies
+docs/assets/dashboard.png. When the file lands, uncomment this block:
+
+<p align="center">
+  <img src="docs/assets/dashboard.png" alt="OFI OFO dashboard showing agent keys, paired devices, tunnel status, and recent activity" width="960">
+</p>
+-->
 
 ## What you can connect
 
+OFI OFO ships **55 built-in tools**. The dashboard manages devices, keys,
+tool switches, per-target grants, and the audit log. The
+[full tool list](docs/operations.md#tools) is the reference.
+
 | Device or service | What an agent can do |
 | --- | --- |
-| **Android** via ADB | Check status, launch allowed apps, send input, and separately grant screen reads, screenshots, or camera photo imports. |
-| **Home Assistant** | Read entity states and history, or call a service to control a device. |
-| **Printers, routers, and NAS devices** | Call HTTP APIs and check DNS or TCP reachability from the gateway. |
+| **Android** over ADB | Check status, launch allowlisted apps, send input, and — with separate grants — read the screen, take screenshots, or import camera photos. |
+| **Home Assistant** | Read entity state and history, call services, run scenes, announce on speakers, and control media. |
+| **Printers, routers, NAS devices** | Submit an IPP print job, call guarded HTTP APIs, search approved NAS documents, or probe DNS/TCP reachability. |
 | **Wake-on-LAN hosts** | Wake a sleeping machine on the local network. |
-| **Private OpenSSH servers** | Run fixed, owner-approved [SSH actions](docs/ssh-access.md) with separately granted read, run, and sudo access. |
-| **Workspaces and paired desktops** | Use [workspace tools](docs/local-workstation.md) or supervise a time-limited [remote desktop share](docs/remote-desktop.md). |
+| **Private OpenSSH servers** | Run fixed, owner-approved [SSH actions](docs/ssh-access.md) with separate read, run, and sudo grants. |
+| **Workstations and desktops** | Work with files and media through [workspace tools](docs/local-workstation.md), or supervise a time-limited [remote desktop share](docs/remote-desktop.md). |
 
-The dashboard manages devices, keys, per-tool access, and the audit log. See the [full tool list](docs/operations.md#tools).
+[Home access](docs/home-tools.md) gives an assistant named rooms and devices:
+read room state and recent changes, run scenes, capture stills, control
+playback, announce a message, submit a print job, or find a document on an
+approved NAS mount.
 
-Use [Home access](docs/home-tools.md) to give an assistant named rooms and
-devices, read room state and recent changes, run scenes, capture still images,
-control playback, announce a message, submit a print job, or find a document
-on an approved NAS mount.
+## Install
 
-## Quick start
+Pick the path that matches the machine you want to run it on. The public
+one-line installers fetch the current `main` branch. The systemd and Docker
+installers are idempotent and leave your data alone when they update code.
 
-### Docker on Linux
+### Debian or Ubuntu LXC, VM, or host (systemd)
 
-With Docker Engine and the Compose plugin installed, clone using a GitHub SSH key with access to the repository. The same commands work from an existing authorized checkout; skip `git clone` in that case.
+Run this **inside the guest** as root. It works on Proxmox, Incus, a VM, or
+bare metal:
 
 ```sh
-git clone git@github.com:Sh3nron/ofi-ofo.git
+# On a minimal Debian/Proxmox LXC, install curl first:
+# apt-get update && apt-get install -y curl ca-certificates
+curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox-install.sh -o ofi-ofo-install.sh
+bash ofi-ofo-install.sh        # as root; otherwise: sudo bash ofi-ofo-install.sh
+```
+
+Minimal Debian/Proxmox LXCs often have neither `curl` nor `sudo`; run the
+commands as root and install `curl` and `ca-certificates` first if needed.
+
+The installer ensures a supported Node.js (26 by default, reusing an
+existing 22.18+, 24, or 26 runtime), `adb`, the document and media helpers,
+and a hardened `ofi-ofo` systemd service. State lives in `/var/lib/ofi-ofo`.
+
+### Proxmox VE node wrapper
+
+Run this in the **Proxmox node shell** as root. It creates a Debian LXC,
+starts it, and runs the installer above inside it:
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox.sh)"
+```
+
+The prompts cover container ID, hostname, CPU/RAM/disk, bridge, IPv4, and
+storage. The defaults are sensible; read the
+[operator guide](docs/operations.md#option-b--proxmox-ve-node-wrapper) for
+every prompt.
+
+### Docker on Linux or a NAS
+
+The installer asks before installing Docker, then runs Compose from
+`/opt/ofi-ofo`:
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
+```
+
+Compose deliberately uses **host networking**, because ADB, Wake-on-LAN, and
+other LAN features need the host's network. State lives in the
+`ofi-ofo-data` volume. The one-line installer starts with OpenTunnel enabled;
+to stay LAN-only, use the manual Compose path below with `OFIOFO_TUNNEL=0`,
+or stop the tunnel in **Settings → Tunnel** after installation.
+
+Prefer to run Compose yourself?
+
+```sh
+git clone https://github.com/Sh3nron/ofi-ofo.git
 cd ofi-ofo
 docker compose up -d --build --wait
+# LAN-only: OFIOFO_TUNNEL=0 docker compose up -d --build --wait
 docker compose exec -T ofi-ofo node src/main.ts setup-token
 ```
 
-Open **`http://<gateway-ip>:7420/`** from your LAN. Enter the setup token and create your admin account. Compose uses host networking and stores keys, devices, and tunnel identity in a named volume.
+### From source
 
-Compose enables OpenTunnel on first run. For a fresh LAN-only install, prefix `docker compose up` with `OFIOFO_TUNNEL=0`. For an existing installation, change the tunnel setting in the dashboard.
-
-### Run directly from source
-
-Use Node.js **22.18+ on the 22.x line, 24.x, or 26.x**. Install `adb` if you want to pair Android devices. In your authenticated checkout, run:
+Use Node.js **22.18 or newer on the 22.x line, 24.x, or 26.x**. Install
+`adb` if you want Android tools, and `openssh-client` for SSH actions:
 
 ```sh
+git clone https://github.com/Sh3nron/ofi-ofo.git
+cd ofi-ofo
 npm ci --omit=dev
-npm start -- --bind 127.0.0.1
+npm start -- serve --bind 127.0.0.1
 ```
 
-Open **<http://127.0.0.1:7420/>** on the gateway and use the setup token printed in the terminal. The source install starts with the tunnel off and persists state in `~/.ofi-ofo` by default. For an existing Debian or Ubuntu systemd LXC, run these commands inside the guest. See the [operator guide](docs/operations.md#installing) for LAN binding and the separate Proxmox node wrapper.
+There is no build step. State lives in `~/.ofi-ofo` by default, and the
+tunnel starts off. The process prints the dashboard URL and a one-time setup
+token. Use `--bind 0.0.0.0` only when you want LAN access.
 
-## Connect an MCP client
+### Open the dashboard
 
-1. In the dashboard, go to **Agents → Create key**. Start with a `viewer` key scoped to `system_info` and copy the token when it appears.
-2. Add a **Streamable HTTP** MCP server in your client. Use `http://<gateway-ip>:7420/mcp` on the LAN, or copy the HTTPS MCP URL from the dashboard’s **Tunnel** section for a remote client.
-3. Set the `Authorization` header to `Bearer ofo_<keyId>.<secret>`, using your full token.
-
-For a quick check from the gateway host, the same key works against REST:
+Open **`http://<gateway-ip>:7420/`** and enter the setup token to create the
+admin account. If you missed the token, retrieve it:
 
 ```sh
-curl --fail --silent --show-error \
-  -H "Authorization: Bearer $OFIOFO_KEY" \
-  http://127.0.0.1:7420/v1/tools
+# systemd installer (as root)
+su -s /bin/bash ofi -c 'OFIOFO_DATA_DIR=/var/lib/ofi-ofo node /opt/ofi-ofo/src/main.ts setup-token'
+
+# Docker
+docker exec ofi-ofo node src/main.ts setup-token
+
+# source checkout
+node src/main.ts setup-token
 ```
 
-Here `OFIOFO_KEY` is a shell variable containing the copied token. See [Alia setup](docs/operations.md#connecting-alia) and the [HTTP contract](docs/design.md#http-contract) for more.
+The [first-run section](docs/operations.md#first-run) covers the rest,
+including where each install keeps its data.
 
-## Where traffic goes
+## 60-second path to your first MCP call
 
-| Listener | Serves | Available from |
-| --- | --- | --- |
-| Dashboard, `:7420` | Dashboard, admin API, MCP, REST | The configured bind address. Keep this on your trusted LAN or loopback. |
-| Tunnel listener, `127.0.0.1:7421` | Key-authenticated MCP and REST, credential-scoped desktop companion endpoints, and a public health check | Loopback, and remote clients when OpenTunnel is enabled. |
+1. **Claim the dashboard.** Open `http://<gateway-ip>:7420/`, paste the setup
+   token, and choose an admin username and password (10–200 characters).
+2. **Create a narrow key.** Go to **Agents → Create key**, name it
+   `My agent`, choose **Viewer**, untick **All tools**, select only
+   `system_info`, and copy the `ofo_…` token when it appears. It is shown
+   once.
+3. **Add the MCP server.** In your client, add a **Streamable HTTP** server:
+   - URL: `http://<gateway-ip>:7420/mcp`
+   - Header: `Authorization: Bearer ofo_<keyId>.<secret>`
 
-OpenTunnel carries encrypted traffic to the gateway; dashboard, setup, and login routes stay off the tunneled listener. `viewer` keys can call only read tools, `operator` keys can also call write tools, and both can be scoped to specific tools and revoked. The tunnel URL itself grants no access. See the [security model](docs/design.md#security-model).
+   For a cloud client, use the HTTPS MCP URL from the dashboard's **Tunnel**
+   section instead.
+4. **Ask for a tool.** Call `system_info`, or check the key against REST from
+   the gateway host:
+
+   ```sh
+   export OFIOFO_KEY='ofo_<keyId>.<secret>'
+   curl --fail --silent --show-error \
+     -H "Authorization: Bearer $OFIOFO_KEY" \
+     http://127.0.0.1:7420/v1/tools
+   ```
+
+The key sees only the tools in its allowlist. `viewer` keys can call read
+tools; `operator` keys can also call write tools. Home and workstation tools
+need a second, per-target grant in **Settings → Home access**. See
+[keys and roles](docs/operations.md#keys-and-roles) and
+[connecting an MCP client](docs/operations.md#connecting-an-mcp-client).
+
+## Security model
+
+- **Two listeners.** The dashboard, admin API, MCP, and REST share port
+  `7420` on the address you bind (LAN by default). The tunnel listener on
+  `127.0.0.1:7421` serves only key-authenticated MCP/REST, companion
+  endpoints, and a health check. Dashboard, setup, and login routes do not
+  exist there.
+- **The tunnel URL is not a credential.** OpenTunnel routes encrypted TLS by
+  hostname and cannot read the traffic; the TLS connection ends inside the
+  gateway. Anyone with the URL still needs a valid `ofo_…` key.
+- **Scoped, revocable keys.** Keys are stored as scrypt hashes and shown
+  once. Each has a role (`viewer` or `operator`), a tool allowlist, and a
+  revocation flag. Home and SSH tools add per-target and per-action grants.
+- **Secrets stay local.** Admin passwords and key secrets are hashed; the
+  Home Assistant token and SSH keys live in the gateway's private data
+  directory, not in the dashboard responses or audit log.
+- **Bounded and audited.** Tool results are capped at 256 KiB. The audit log
+  records caller, tool, outcome, and duration — not arguments — rotating at
+  5 MiB with one previous file.
+
+The [security model](docs/design.md#security-model) has the full details.
+Keep port `7420` on a trusted VLAN and restrict it at the firewall when you
+can.
+
+## Documentation
+
+- [Operator guide](docs/operations.md) — install, first run, keys, tools,
+  troubleshooting, updates, and uninstall.
+- [Home access](docs/home-tools.md) — named rooms, devices, targets, and
+  grants.
+- [Local workstation tools](docs/local-workstation.md) — workspaces,
+  documents, media, browser, photos, and Git.
+- [Remote desktop](docs/remote-desktop.md) — pair a workstation and supervise
+  a time-limited view or control share.
+- [SSH access](docs/ssh-access.md) — fixed, owner-approved actions.
+- [Architecture and API](docs/design.md) — process layout, security model,
+  HTTP contract, and MCP behavior.
+- [Documentation index](docs/README.md) — everything, grouped by task.
 
 ## Development
 
 ```sh
 nvm use            # optional; .nvmrc selects Node 26
 npm ci
-npm run check      # JavaScript and Bash syntax, TypeScript checks, and tests
+npm run check      # JavaScript and Bash syntax, TypeScript checks, tests
 ```
 
-Node runs the TypeScript directly; there’s no compile step. Start with [`src/app.ts`](src/app.ts) for gateway wiring, [`src/tools/`](src/tools/) for device integrations, or [`src/web/`](src/web/) for the dashboard. The [contributor guide](CONTRIBUTING.md) covers isolated development, CI, and where to make changes.
+Node runs the TypeScript directly, so there is no compile step. Start with
+[`src/app.ts`](src/app.ts) for gateway wiring, [`src/tools/`](src/tools/)
+for device integrations, or [`src/web/`](src/web/) for the dashboard. The
+[contributor guide](CONTRIBUTING.md) covers isolated development, CI, and
+where to make changes.
+
+## Contributing and security
+
+Issues and pull requests are welcome. Please read
+[CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through
+[private vulnerability reporting](https://github.com/Sh3nron/ofi-ofo/security/advisories/new),
+not a public issue — see [SECURITY.md](SECURITY.md).
 
 ## License
 

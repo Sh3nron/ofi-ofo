@@ -1,0 +1,64 @@
+name: Feature request
+description: Suggest a new device, tool, install path, or behavior.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem first. OFI OFO is deliberately
+        scoped: it does not offer arbitrary shell access, a general file
+        browser, or a public multi-tenant gateway.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Device or service integration
+        - Existing tool behavior
+        - Dashboard
+        - Installer or packaging
+        - Documentation
+        - Companion (browser, desktop, SSH)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the real task or workflow, not only the proposed implementation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should OFI OFO do? Include example tool arguments or dashboard behavior if useful.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or other tools that solve this.
+
+  - type: textarea
+    id: security
+    attributes:
+      label: Security and scope
+      description: |
+        Does this need new credentials, network access, write effects, or a
+        new per-target grant? How should it fail closed?
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This request fits a single-owner, trusted-LAN deployment.
+          required: true

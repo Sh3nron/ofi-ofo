@@ -1,9 +1,12 @@
 # Operating OFI OFO
 
-The Local Gateway is a small program you run on your own network — a spare
-mini-PC, a NAS, a Proxmox LXC, a Docker host — that turns the devices around
-you into tools your agents can use: an Android phone over ADB, Home
-Assistant, a printer or router's HTTP API, Wake-on-LAN for a sleeping PC.
+[Docs index](README.md) · [Architecture and API](design.md) ·
+[Security](../SECURITY.md)
+
+OFI OFO is a small program you run on your own network — a spare mini-PC, a
+NAS, a Proxmox LXC, a Docker host — that turns the devices around you into
+tools your agents can use: an Android phone over ADB, Home Assistant, a
+printer or router's HTTP API, Wake-on-LAN for a sleeping PC.
 
 One install gives you:
 
@@ -17,9 +20,10 @@ One install gives you:
 - a **`/v1` REST API** guarded by per-agent keys, for Claude Code, Codex or
   scripts on your own machines.
 
-Alia connects to the gateway exactly like any other custom MCP server:
+An MCP client (Alia is the reference client) connects to the gateway exactly
+like any other custom MCP server:
 
-```
+```text
 URL:    https://<route>.<tunnel-id>.opentunnel.xyz/mcp
 Header: Authorization: Bearer ofo_<keyId>.<secret>
 ```
@@ -29,7 +33,7 @@ Per-bot approvals stay in Alia, on top of the gateway key's own scope.
 
 ## How it works, and where the trust boundary is
 
-```
+```text
 LAN browser ──► :7420  dashboard + /api + /mcp + /v1     (admin session or key)
                       │
                       ├── device tools (ADB, Home Assistant, HTTP, network)
@@ -60,15 +64,50 @@ Alia Worker ──HTTPS──┐
 
 ## Installing
 
-The one-line installers download scripts and archives anonymously from
-GitHub. If the repository is private, use an [authenticated
-checkout](#option-d--authenticated-checkout) for Docker Compose, a direct
-source run, or a local archive for the in-guest installer.
+OFI OFO is public on GitHub. The one-line installers fetch the current
+`main` branch over HTTPS, and you can read any script before running it by
+opening its URL in a browser or downloading it first. The systemd and Docker
+installers are idempotent: re-running them updates the code and restarts the
+service without touching keys, devices, audit history, or the tunnel
+identity.
 
-### Option A — Proxmox VE (one-liner on the node shell)
+Choose the path that matches the machine you want to use. If you are unsure,
+start with **Option A** on any Debian or Ubuntu guest, or **Option C** if
+you already run Docker.
 
-When anonymous downloads are available, run this as root on the **Proxmox
-node**, outside the guest:
+### Option A — Debian or Ubuntu guest (systemd)
+
+Run this **inside** a Debian or Ubuntu LXC, VM, or bare-metal host, as root.
+It works on Proxmox, Incus, and ordinary systemd systems:
+
+```bash
+# Minimal Debian/Proxmox LXCs may have neither curl nor sudo.
+# As root, install curl first if needed:
+# apt-get update && apt-get install -y curl ca-certificates
+curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox-install.sh \
+  -o proxmox-install.sh
+bash proxmox-install.sh
+```
+
+If you are not already root, use `sudo bash proxmox-install.sh` instead. If
+`sudo` is not installed, run the commands from a root shell.
+
+The installer updates apt, installs the Android (`adb`), document, media, and
+OpenSSH helpers, then ensures Node.js 26 is present (an existing supported
+22.18+/24/26 runtime is reused), creates the `ofi` service user, a hardened
+`ofi-ofo.service`, and `/etc/ofi-ofo.env`. State lives in
+`/var/lib/ofi-ofo`; the code lives in `/opt/ofi-ofo`.
+
+If the systemd installer is already present and you only want to update,
+re-run the same two commands. The installer downloads the current source,
+runs `npm ci --omit=dev` in a staging directory, and swaps it in. If the new
+version fails its health check, the previous code stays in a
+`/opt/ofi-ofo.backup.<timestamp>` directory and the installer stops with the
+backup path in its error output.
+
+### Option B — Proxmox VE node wrapper
+
+Run this as root on the **Proxmox node**, outside the guest:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox.sh)"
@@ -77,8 +116,9 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/ins
 The script follows the usual community-scripts flow: it asks for the
 container settings, selects Debian 13 (falling back to Debian 12), downloads
 the template if needed, and creates the LXC with `pct create`. With the
-default start-and-install option, it starts the guest and runs the
-in-container installer over `pct exec`.
+default start-and-install option, it starts the guest and runs the Option A
+installer over `pct exec`. If you already have a Debian or Ubuntu guest,
+use Option A directly.
 
 Prompts (with defaults; use `whiptail` dialogs when available, plain prompts
 otherwise):
@@ -110,76 +150,56 @@ hardened systemd unit) is idempotent — re-running it updates the gateway
 without touching its data. That is also how you update a Proxmox install
 later (see [Updating and uninstalling](#updating-and-uninstalling)).
 
-### Option B — Docker on any Linux host or NAS (one-liner)
+### Option C — Docker on any Linux host or NAS
 
-When anonymous downloads are available:
+The Docker installer checks for Docker Engine and the Compose v2 plugin,
+asks before installing Docker with Docker's official
+`https://get.docker.com` script, then runs Compose from `/opt/ofi-ofo`:
 
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
 ```
 
-If Docker is missing, the script asks before installing it with Docker's
-official `https://get.docker.com` installer. For unattended runs:
+For unattended runs:
 
 ```bash
 OFIOFO_ASSUME_YES=1 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/docker.sh)"
-# or, if you downloaded docker.sh first:  sudo bash docker.sh --yes
+# or, after downloading the file:  sudo bash docker.sh --yes
 ```
 
 It fetches the repo to `/opt/ofi-ofo` (override with
-`OFIOFO_INSTALL_DIR`), then runs `docker compose up -d --build`. The
-compose file uses **host networking** — the gateway must see your LAN
-(ADB phones, Wake-on-LAN broadcasts), so it shares the host's network and
-binds port 7420 on the host directly. State lives in the named volume
-`ofi-ofo-data`. The compose file contains a commented bridge-network
-alternative if you would rather publish `7420:7420` and accept limited LAN
-reach.
+`OFIOFO_INSTALL_DIR`), then runs `docker compose up -d --build` and waits for
+the health endpoint. The compose file uses **host networking** — the gateway
+must see your LAN (ADB phones, Wake-on-LAN broadcasts), so it shares the
+host's network and binds port 7420 on the host directly. State lives in the
+named volume `ofi-ofo-data`. The compose file contains a commented
+bridge-network alternative if you would rather publish `7420:7420` and
+accept limited LAN reach. Compose enables OpenTunnel on a fresh install; for
+a LAN-only start, use `OFIOFO_TUNNEL=0 docker compose up -d --build` from a
+checkout, or stop the tunnel in **Settings → Tunnel** after installation.
 
-### Option C — existing Debian or Ubuntu systemd guest or host
-
-On a Debian or Ubuntu LXC, VM, or bare-metal host running systemd, the
-in-container installer can install the gateway as a systemd service. Run it
-as root **inside the guest** for an LXC or VM. When anonymous downloads are
-available, download and run the installer inside the guest:
+To run Compose from a checkout instead:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox-install.sh \
-  -o proxmox-install.sh &&
-  bash proxmox-install.sh
-```
-
-### Option D — authenticated checkout
-
-Use a GitHub SSH key authorized for this repository, or clone over HTTPS
-using Git's credential manager with an authorized GitHub account. For
-Proxmox, create and start a Debian or Ubuntu guest yourself, then clone
-inside the guest or copy an authorized checkout into it. The SSH clone
-example assumes the key is already configured; skip the clone if you
-already have the checkout.
-
-```bash
-git clone git@github.com:Sh3nron/ofi-ofo.git
+git clone https://github.com/Sh3nron/ofi-ofo.git
 cd ofi-ofo
+docker compose up -d --build --wait
+# LAN-only: OFIOFO_TUNNEL=0 docker compose up -d --build --wait
+docker compose exec -T ofi-ofo node src/main.ts setup-token
 ```
 
-To run the systemd installer from this checkout, create a trusted archive
-of its current commit and pass the absolute path to the installer. If the
-checkout is outside the guest, copy both the archive and the matching
-installer script into the guest before running the installer.
+### Option D — direct source run
+
+Use Node.js 22.18 or newer in the 22.x line, 24.x, or 26.x, with npm. Install
+`adb` for Android tools, `openssh-client` on Debian/Ubuntu for SSH actions,
+and any other helpers needed by the
+[workstation tools](local-workstation.md#runtime-packaging).
 
 ```bash
-archive="$(pwd)/ofi-ofo-source.tar.gz"
-git archive --format=tar.gz --prefix=ofi-ofo/ -o "$archive" HEAD
-sudo env OFIOFO_ARCHIVE="$archive" bash install/proxmox-install.sh
-```
-
-With Docker Engine and the Compose plugin on a Linux host, run
-`docker compose up -d --build --wait` from the checkout. To run directly
-from source, install Node 22.18+ in the 22.x line, 24.x, or 26.x with npm:
-
-```bash
+git clone https://github.com/Sh3nron/ofi-ofo.git
+cd ofi-ofo
 npm ci --omit=dev
-npm start -- --bind 127.0.0.1
+npm start -- serve --bind 127.0.0.1
 ```
 
 Open `http://127.0.0.1:7420/` on the gateway. To reach the dashboard from a
@@ -188,15 +208,37 @@ OpenTunnel off by default; enable it in the dashboard or set
 `OFIOFO_TUNNEL=1` before the first start. There is no build step or systemd
 unit installed by these commands. For an environment file, copy
 [`.env.example`](../.env.example) to `.env`, edit it, and start with
-`node --env-file=.env src/main.ts serve`. Install `adb` for Android,
-`openssh-client` on Debian/Ubuntu for SSH actions, and any other helpers
-needed by the [workstation tools](local-workstation.md#runtime-packaging).
+`node --env-file=.env src/main.ts serve`.
+
+### Advanced: offline or pinned installs
+
+Set `OFIOFO_REF` to a branch or tag instead of `main` when you want a
+specific revision. The value is validated and used for both the installer
+and the source archive:
+
+```bash
+OFIOFO_REF=my-branch bash -c "$(curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/my-branch/install/proxmox-install.sh)"
+```
+
+If the guest cannot reach GitHub, make an archive from a checkout you trust
+and pass its absolute path to the systemd installer. The archive must be a
+gzip tarball with one top-level source directory:
+
+```bash
+archive="$(pwd)/ofi-ofo-source.tar.gz"
+git archive --format=tar.gz --prefix=ofi-ofo/ -o "$archive" HEAD
+sudo env OFIOFO_ARCHIVE="$archive" bash install/proxmox-install.sh
+```
+
+The Docker installer supports the same pinned `OFIOFO_REF`; it always needs
+to download the source archive, so use a checkout and
+`docker compose up -d --build` for a fully offline Docker install.
 
 ### Where things live
 
 | | systemd installer | Docker | Direct source run |
 | --- | --- | --- | --- |
-| Code | `/opt/ofi-ofo` | Image built from a checkout (`/opt/ofi-ofo` with the installer) | Your checkout |
+| Code | `/opt/ofi-ofo` | Your checkout, or `/opt/ofi-ofo` from the installer | Your checkout |
 | Data (keys, devices, audit, tunnel identity) | `/var/lib/ofi-ofo` | Compose volume `ofi-ofo-data` at `/data` | `~/.ofi-ofo` by default |
 | Environment | `/etc/ofi-ofo.env` (0600, root) | `docker-compose.yml` | Shell environment or `.env` passed with `--env-file` |
 | Service | systemd unit `ofi-ofo` | Compose service `ofi-ofo` | Foreground process |
@@ -234,20 +276,25 @@ Then, in the dashboard:
 2. **Create an agent key** named e.g. `My agent` (role and tool scope below).
    Copy the `ofo_…` token immediately: it is shown **once** and only its
    scrypt hash is stored.
-3. **Copy the MCP URL** from the tunnel section. It looks like
+3. **Connect a client.** On the LAN, use `http://<host>:7420/mcp`; for a
+   cloud client, copy the HTTPS MCP URL from the dashboard's tunnel
+   section. It looks like
    `https://ofi-ofo.<tunnel-id>.opentunnel.xyz/mcp`.
 
-## Connecting Alia
+## Connecting an MCP client
 
-In Alia, go to **Settings → Integrations → Add a custom server**, and enter:
+Any MCP client that supports **Streamable HTTP** with custom headers can use
+the gateway. A client's config needs two fields:
 
-- **URL:** the MCP URL from the dashboard (`https://…/mcp`);
-- **Header:** name `Authorization`, value `Bearer ofo_<keyId>.<secret>`
-  (the full token from the gateway).
+- **URL:** `http://<host>:7420/mcp` on the LAN, or the HTTPS `/mcp` URL from
+  the dashboard's tunnel section;
+- **Header:** `Authorization: Bearer ofo_<keyId>.<secret>` — the full token
+  from the gateway, including the `ofo_` prefix and the dot.
 
-Save, and your bots get the gateway's tools under the usual app-connection
-rules — including per-bot approvals for write tools in Alia's connection
-settings. Each bot approval is in addition to (never instead of) the
+For **Alia**, open **Settings → Integrations** and add a custom MCP
+connection with those two fields, then save. Alia's bots get the gateway's
+tools under the usual app-connection rules, including per-bot approvals for
+write tools. Each bot approval is in addition to (never instead of) the
 gateway key's own role and tool allowlist.
 
 Alia's existing custom MCP connection supports the `Authorization` header.
@@ -256,8 +303,8 @@ so full screenshot-driven desktop control through Alia has not been verified.
 
 ## Tools
 
-The gateway registers the tools below. A caller's live list (`tools/list`
-over MCP or `GET /v1/tools` over REST) reflects its key scope and role, the
+The gateway registers **55 tools**. A caller's live list (`tools/list` over
+MCP or `GET /v1/tools` over REST) reflects its key scope and role, the
 enabled tools, and applicable target or action grants.
 
 ### Gateway and device tools
@@ -405,9 +452,10 @@ admin password signs out other sessions.
 
 ## Security notes
 
-- **Dashboard never published.** Only the key-authenticated loopback
-  listener (`:7421`) goes through OpenTunnel; the dashboard (`:7420`) is
-  LAN-only. Keep the gateway on a trusted LAN/VLAN and, if your firewall
+- **Dashboard never published.** Only the loopback listener (`:7421`)
+  goes through OpenTunnel. It serves key-authenticated MCP/REST, scoped
+  desktop companion endpoints, and a health check; the dashboard (`:7420`)
+  is LAN-only. Keep the gateway on a trusted LAN/VLAN and, if your firewall
   allows, restrict inbound 7420 to your management devices.
 - **The tunnel URL is not a credential.** Hostname knowledge gets an
   attacker to a key-checking endpoint on a box that also answers your
@@ -538,7 +586,7 @@ The CLI is also available as `./bin/ofi-ofo.mjs` in a checkout:
 
 | Command | Purpose |
 | --- | --- |
-| `serve [--port <port>] [--bind <address>]` | Start the gateway. This is the default command; supplied bind and port flags are saved. |
+| `serve [--port <port>] [--bind <address>]` | Start the gateway. `serve` is the default when no command is given; pass it explicitly when using bind or port flags. Supplied flags are saved. |
 | `status` / `doctor` | Inspect state or run diagnostics. |
 | `setup-token` | Retrieve the initial token before the dashboard is claimed. |
 | `key create <name> [--role operator\|viewer] [--tools a,b,c]` | Create an agent key and print its token once. |
@@ -557,9 +605,8 @@ until the new version passes its health check.
 
 ### Debian or Ubuntu systemd installer
 
-If you installed using the systemd installer and the archive is anonymously
-accessible, re-run the same installer as root inside the guest or host. For
-example, from the Proxmox node:
+Re-run the same installer as root inside the guest or host. For example, from
+the Proxmox node:
 
 ```bash
 pct exec <CTID> -- bash -lc "curl -fsSL 'https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox-install.sh' | bash"
@@ -570,8 +617,7 @@ or exported inside the container) to track something other than `main`.
 
 ### Docker
 
-Re-run the one-liner if the archive is anonymously accessible, or update
-from an authenticated checkout:
+Re-run the one-liner, or update from your checkout:
 
 ```bash
 cd ofi-ofo        # your Git checkout
@@ -612,7 +658,7 @@ pct destroy <CTID>
 **Docker:**
 
 ```bash
-cd /opt/ofi-ofo
+cd /opt/ofi-ofo        # or your checkout / install directory
 docker compose down        # add -v to also delete the data volume (keys, devices, identity)
 rm -rf /opt/ofi-ofo
 ```
@@ -634,8 +680,16 @@ directory is selected on each launch.
 | `OFIOFO_TUNNEL` | off (`1` enables) | Publish `/mcp`, `/v1`, and scoped desktop companion endpoints through OpenTunnel |
 | `OFIOFO_TUNNEL_PORT` | `7421` | Loopback tunnel listener port |
 | `OFIOFO_TUNNEL_ROUTE` | `ofi-ofo` | Stable route name in the public hostname |
-| `OFIOFO_PUBLIC_URL` | empty | Manual public URL when OpenTunnel is off (your own reverse proxy) |
-| `OFIOFO_LOG_LEVEL` | `info` | Set `debug` for verbose logging |
+| `OFIOFO_PUBLIC_URL` | empty | Optional label for a deployment behind your own reverse proxy. It is saved with settings; the gateway does not currently derive an MCP URL from it. |
+| `OFIOFO_LOG_LEVEL` | `info` | `debug` or `info` from the environment; the dashboard also offers `warn` and `error` |
 
-The Docker and Proxmox installers enable OpenTunnel for fresh installs.
-To keep a fresh Compose deployment local, use `OFIOFO_TUNNEL=0 docker compose up -d --build`.
+Tool-specific variables are read at call time:
+
+| Variable | Meaning |
+| --- | --- |
+| `OFIOFO_WHISPER_MODEL` | Absolute path to a local ggml model for `local_transcribe_recording`; unset disables that tool with an `unavailable` result. |
+| `OFIOFO_COMPANION_*` | Gateway-side secret named by a browser or photos target's `tokenEnv`. The target config stores only the variable name, never the value. |
+
+The systemd installer and the shipped Compose file enable OpenTunnel for
+fresh installs. To keep a checkout-based Compose deployment local, use
+`OFIOFO_TUNNEL=0 docker compose up -d --build`.

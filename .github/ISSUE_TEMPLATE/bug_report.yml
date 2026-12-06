@@ -1,0 +1,99 @@
+name: Bug report
+description: Something is broken or behaves differently than documented.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please remove tokens,
+        setup codes, device addresses, and personal data from logs and
+        screenshots.
+
+        If this is a security vulnerability, stop and use
+        [private vulnerability reporting](https://github.com/Sh3nron/ofi-ofo/security/advisories/new)
+        instead.
+
+  - type: input
+    id: version
+    attributes:
+      label: OFI OFO version or commit
+      description: The dashboard version, `node src/main.ts --help`, or `git rev-parse HEAD`.
+      placeholder: "0.1.0 or b113753"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: Install method
+      options:
+        - Debian/Ubuntu systemd installer
+        - Proxmox node wrapper
+        - Docker (installer or Compose)
+        - Direct source run
+        - Other (describe below)
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Host OS and version
+      placeholder: "Debian 13, Ubuntu 24.04, Proxmox VE 9, Synology DSM 7.2, ..."
+    validations:
+      required: true
+
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime versions
+      description: Node.js version for source/systemd installs, or Docker/Compose version for containers.
+      placeholder: "Node 26.13.1, or Docker 28.x / Compose 2.x"
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you see instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Logs and diagnostics
+      description: |
+        Paste relevant output from `doctor`, `systemctl status ofi-ofo`,
+        `journalctl -u ofi-ofo`, `docker compose logs`, or the browser console.
+      render: shell
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I removed credentials, device addresses, and personal data from this report.
+          required: true
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This is not a security vulnerability (those go to private reporting).
+          required: true

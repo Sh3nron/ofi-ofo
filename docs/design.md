@@ -1,6 +1,9 @@
 # OFI OFO — design
 
-Status: pre-release. One foot in, one foot out.
+Status: early (0.1.x). One foot in, one foot out.
+
+[Docs index](README.md) · [Operator guide](operations.md) ·
+[Security policy](../SECURITY.md)
 
 OFI OFO is a small, self-hosted program that turns the network around you
 into MCP tools: a spare phone over ADB, Home Assistant, a printer, a router,
@@ -18,9 +21,10 @@ One install gives the user:
 - an **`/v1` REST API** with per-agent keys, for Claude Code, Codex or a
   script running on the same machine.
 
-An MCP client (Alia is the primary one) reaches the gateway as a normal custom MCP connection:
+An MCP client (Alia is the reference client) reaches the gateway as a normal
+custom MCP connection:
 
-```
+```text
 URL:    https://<route>.<tunnel-id>.opentunnel.xyz/mcp
 Header: Authorization: Bearer ofo_<keyId>.<secret>
 ```
@@ -30,7 +34,7 @@ discovery paths. There is no custom relay protocol and no inbound port.
 
 ## Architecture
 
-```
+```text
 LAN browser ──► :7420 dashboard + /v1 + /mcp        (admin session or key)
                     │
                     ├── device modules (ADB, Home Assistant, HTTP, network)
@@ -151,7 +155,8 @@ the admin audit view only. The gateway records call metadata, not arguments.
 
 `POST /mcp` is a stateless Streamable HTTP MCP endpoint:
 
-- `initialize` → protocol version echoed, capabilities `{ tools: {} }`,
+- `initialize` → protocol version echoed, capabilities
+  `{ tools: { listChanged: false } }`, and
   `serverInfo: { name: "ofi-ofo", version }`.
 - `notifications/*` → `202` with no body.
 - `tools/list` → manifest with `readOnlyHint` derived from `effect`.
@@ -168,7 +173,8 @@ and links to the home, workspace, remote desktop, and SSH contracts.
 
 ## Install
 
-See [Installing](operations.md#installing) for the Proxmox node wrapper,
-the systemd installer for an existing Debian or Ubuntu guest, and Docker
-Compose or direct source runs from an authenticated checkout. The
-installers require anonymous access to the GitHub archives.
+See [Installing](operations.md#installing) for the Debian/Ubuntu systemd
+installer, the Proxmox node wrapper, Docker Compose, and direct source runs.
+All official installers use the public GitHub repository over HTTPS; an
+offline or pinned install is covered under
+[advanced installation](operations.md#advanced-offline-or-pinned-installs).

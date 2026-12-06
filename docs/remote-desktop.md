@@ -75,7 +75,7 @@ The controls snapshot lists supported visible control roles and short accessible
 
 Take a fresh snapshot before acting; pointer calls reject expired frames, invalid coordinates, or changed display geometry. A click, key press, or typing invalidates the previous frame. Screenshots can be downscaled to fit the gateway result limit. The companion protocol has no shell/script, clipboard, file transfer, modifier chord, or accessibility action operation. The older local `desktop_assist` tool still uses its separate X11 window target.
 
-For Alia, see the [custom MCP image limitation](operations.md#connecting-alia).
+For Alia, see the [custom MCP image limitation](operations.md#connecting-an-mcp-client).
 
 ## Verification coverage
 
