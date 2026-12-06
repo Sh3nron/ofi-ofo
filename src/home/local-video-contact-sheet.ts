@@ -140,7 +140,7 @@ function renderedTimestamps(stdout: string, limit: number): Array<number | null>
 
 export const tool: ToolDefinition = {
   name: "local_video_contact_sheet",
-  title: "Create a local video contact sheet",
+  title: "Make a video contact sheet",
   description:
     "Sample the first video stream of a workspace video into a JPEG contact sheet and publish it " +
     "to the same workspace. Pass targetId, file (workspace-relative path or shared artifact reference), " +

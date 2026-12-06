@@ -337,7 +337,7 @@ async function verify(scan: Scan, rootPath: string, source: string, copy: string
 
 export const tool: ToolDefinition = {
   name: "local_verify_copy",
-  title: "Verify a local folder copy",
+  title: "Check a copied folder",
   description:
     "Compare the inventory and contents of two relative folders in one granted mounted workspace. " +
     "Reports missing, extra, changed, unreadable and unverified entries, and flags differing files " +

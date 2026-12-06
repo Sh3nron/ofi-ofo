@@ -1570,7 +1570,7 @@ function enforceResultSize(result: Record<string, unknown>): void {
 
 export const tool: ToolDefinition = {
   name: "local_query_table",
-  title: "Query a local CSV or SQLite table",
+  title: "Ask a question of a table",
   description:
     "Query one CSV or SQLite file shared through a granted workspace target, using only structured selections — never raw SQL. " +
     "Pass a workspace targetId and a file (a selected artifact name/id — the exact artifact:<UUID> selector form is preserved unchanged — or a relative path under that target's approved root). " +

@@ -302,7 +302,7 @@ interface MailMatch {
 
 export const tool: ToolDefinition = {
   name: "local_search_mail_archive",
-  title: "Search a local mail archive",
+  title: "Search an email archive",
   description:
     "Search one approved workspace MBOX export with a literal text query, sender or UTC day range. " +
     "Returns bounded metadata and plain-text snippets in archive order. No mailbox accounts, HTML or attachments.",

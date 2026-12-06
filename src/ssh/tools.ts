@@ -12,15 +12,15 @@ const inputs = {
 
 const descriptions = {
   read: {
-    title: "Read SSH target",
+    title: "Read from a computer",
     description: "Run an owner-vetted read action on a private SSH login.",
   },
   run: {
-    title: "Run SSH action",
+    title: "Run an approved command",
     description: "Run an owner-approved non-sudo action on a private SSH login.",
   },
   sudo: {
-    title: "Run privileged SSH action",
+    title: "Run an administrator command",
     description: "Run an explicitly approved passwordless sudo action on a private SSH login.",
   },
 }

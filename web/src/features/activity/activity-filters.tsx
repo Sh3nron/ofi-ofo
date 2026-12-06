@@ -76,11 +76,11 @@ function FilterMenu({ label, valueLabel, active, children, width = "md" }: Filte
             ref={triggerRef}
             type="button"
             onClick={() => setOpen((value) => !value)}
-            aria-label={`${label}: ${valueLabel}`}
             aria-haspopup="dialog"
             aria-expanded={open}
           >
             <span className={cn(active ? "" : "text-ink-2")}>{label}</span>
+            <span className="sr-only"> filter </span>
             <span className="max-w-40 truncate font-semibold">{valueLabel}</span>
             <ChevronDown className="size-3.5 opacity-70" aria-hidden />
           </button>

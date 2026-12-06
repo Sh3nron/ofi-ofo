@@ -518,7 +518,7 @@ function assertAdbOk(result: ExecResult, failureMessage: string): void {
  */
 export const tool: ToolDefinition = {
   name: "android_read_screen",
-  title: "Android read screen",
+  title: "Read the phone screen",
   description:
     "Read the current screen of a configured Android phone as a flattened list of UI nodes. " +
     "Pass the targetId of an Android target granted for this tool; the result is " +

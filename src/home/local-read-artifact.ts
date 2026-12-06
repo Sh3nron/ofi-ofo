@@ -72,7 +72,7 @@ function unexpectedResult(): HomeToolError {
  */
 export const tool: ToolDefinition = {
   name: "local_read_artifact",
-  title: "Read a workspace artifact",
+  title: "Read a shared file",
   description:
     "Read one bounded chunk of a workspace artifact by artifactId only. " +
     "Pass targetId (a workspace target this caller may use), the " +

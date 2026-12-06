@@ -420,7 +420,7 @@ function nowMs(ctx: ToolContext): number {
 
 export const tool: ToolDefinition = {
   name: "home_get_room_state",
-  title: "Home room state",
+  title: "Check a room",
   description:
     "Get a read-only snapshot of the devices configured for one room of the user's home, such as lights, climate, sensors and media. " +
     "The room argument must match a configured room exactly (case-insensitive); only targets the caller may use are considered. " +

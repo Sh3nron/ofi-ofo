@@ -8,7 +8,7 @@ import {
   Skeleton,
 } from "@/components"
 import { cn } from "@/lib/utils"
-import { changeDirection, percentChange } from "@/lib/format"
+import { changeDirection, countLabel, percentChange } from "@/lib/format"
 import { useActivityStats } from "./api"
 import { NavButton } from "./nav-button"
 
@@ -124,8 +124,8 @@ export function ActivityByDeviceCard({ className }: { className?: string }) {
             trendLabel={trend?.label}
             trendDirection={trend?.direction}
             ariaLabel={`Activity by device today: ${segments
-              .map((segment) => `${segment.label}, ${segment.value} calls`)
-              .join("; ")}. ${total} calls in total.`}
+              .map((segment) => `${segment.label}, ${countLabel(segment.value, "call")}`)
+              .join("; ")}. ${countLabel(total, "call")} in total.`}
           />
         </div>
       ) : null}

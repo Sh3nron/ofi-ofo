@@ -126,6 +126,7 @@ function ActivityAreaChartImpl({
           data={points}
           xDataKey="date"
           aspectRatio={aspectRatio}
+          className="min-h-44"
           margin={{ top: 28, right: 16, bottom: 46, left: 8 }}
           status={loading ? "loading" : "ready"}
           loadingLabel={loading ? "Loading activity…" : undefined}

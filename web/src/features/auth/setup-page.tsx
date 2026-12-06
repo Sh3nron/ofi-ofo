@@ -234,7 +234,7 @@ export function SetupPage() {
               clearFormError("username")
             }}
             onBlur={() => setUsernameTouched(true)}
-            placeholder={USERNAME_HELP}
+            placeholder="admin"
             autoFocus={Boolean(serverToken)}
             autoComplete="username"
             autoCapitalize="none"
@@ -253,7 +253,7 @@ export function SetupPage() {
               clearFormError("password")
             }}
             onBlur={() => setPasswordTouched(true)}
-            placeholder={PASSWORD_HELP}
+            placeholder="Choose a password"
             autoComplete="new-password"
             error={passwordError}
             success={passwordSuccess}

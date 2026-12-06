@@ -561,7 +561,7 @@ function ffmpegRunFailure(
 
 export const tool: ToolDefinition = {
   name: "local_video_clip",
-  title: "Clip a local video",
+  title: "Trim a video",
   description:
     "Create a clip of at most 30 seconds from a video file in a configured " +
     "workspace target and publish the result back to that same workspace " +

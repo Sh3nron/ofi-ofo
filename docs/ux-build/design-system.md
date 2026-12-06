@@ -574,7 +574,7 @@ From `@/lib`:
   `lib/tool-labels.ts` — plain-language tool names from `/api/tools` (shared
   cache with Settings) and “Remote” / “This network” for where a call came
   from. Every surface that lists Activity (Activity, device detail, agent
-  detail) uses these; no raw `adb_screenshot` or `cloud`/`local` in copy.
+  detail) uses these; no raw `android_screenshot` or `cloud`/`local` in copy.
 - Formatters: `relativeTime`, `formatNumber`, `formatBytes`, `formatPercent`,
   `percentChange`, `changeDirection`, `formatDate`, `formatTime`, `formatDuration`,
   `countLabel`, `pluralize`, `initials`.

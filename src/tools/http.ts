@@ -222,7 +222,7 @@ async function readBodyLimited(
 export const tools: ToolDefinition[] = [
   {
     name: "http_request",
-    title: "HTTP request",
+    title: "Call a web address",
     description:
       "Make an HTTP or HTTPS request from the gateway to a URL, for example " +
       "a router, printer or NAS admin API that has no dedicated tool. " +

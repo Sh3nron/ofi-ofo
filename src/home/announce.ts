@@ -80,7 +80,7 @@ function normalizePlayers(players: unknown): string[] {
 
 export const tool: ToolDefinition = {
   name: "home_announce",
-  title: "Announce on home speakers",
+  title: "Announce on a speaker",
   description:
     "Announce a short spoken message on every speaker configured for one granted speaker target, using Home Assistant text-to-speech; this changes real speakers. " +
     "Pass a targetId for a speaker target and a short text of at most 300 characters (longer text is rejected, never truncated). " +

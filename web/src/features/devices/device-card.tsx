@@ -113,7 +113,6 @@ export function DeviceCard({ row, live, itemIds }: DeviceCardProps) {
     <Link
       to={`/devices/${encodeURIComponent(row.detailId)}`}
       className="group block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-      aria-label={`${row.name}, ${row.type}, ${statusText}. ${formatNumber(row.callsToday)} calls today.`}
     >
       <Card className="flex h-full min-h-60 flex-col transition-colors group-hover:border-line-2 group-hover:bg-surface-2/40">
         <div className="flex items-start gap-3">
@@ -134,7 +133,7 @@ export function DeviceCard({ row, live, itemIds }: DeviceCardProps) {
           <span className="num text-number font-bold tracking-tight text-ink">
             {formatNumber(row.callsToday)}
           </span>
-          <span className="text-caption text-ink-2">calls today</span>
+          <span className="text-caption text-ink-2">{pluralize(row.callsToday, "call")} today</span>
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -169,6 +168,13 @@ export function DeviceSparkline({
   const series = useDeviceSeries(itemIds)
   if (series.loading) {
     return <Skeleton className="h-14 w-full rounded-xl" />
+  }
+  if (!series.data.some((value) => value > 0)) {
+    return (
+      <div className="grid h-14 place-items-center rounded-xl border border-dashed border-line text-caption text-ink-3">
+        No calls in the last 24 hours
+      </div>
+    )
   }
   return (
     <Sparkline

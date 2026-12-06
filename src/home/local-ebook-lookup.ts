@@ -314,7 +314,7 @@ except TooLarge:
 
 export const tool: ToolDefinition = {
   name: "local_ebook_lookup",
-  title: "Search a workspace EPUB",
+  title: "Search an EPUB",
   description:
     "Find case-insensitive literal text in the primary EPUB reading order. " +
     "Pass an approved workspace artifact id or relative path. Returns short excerpts " +

@@ -161,7 +161,6 @@ export function TopBar() {
             type="button"
             onClick={() => setPaletteOpen(true)}
             className="glass hidden h-11 w-[340px] items-center gap-2.5 rounded-full border-line px-4 text-left text-sm text-ink-3 transition-colors hover:text-ink-2 xl:flex"
-            aria-label="Search agents, devices and actions (Command K)"
             aria-haspopup="dialog"
           >
             <Search className="size-4 flex-none" aria-hidden />
@@ -187,7 +186,7 @@ export function TopBar() {
             </React.Suspense>
           )}
 
-          <DropdownMenu>
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"

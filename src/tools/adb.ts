@@ -245,7 +245,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "adb_status",
-    title: "Phone status",
+    title: "Check the phone",
     description: `Get a phone's model, Android version, battery and screen state. ${PHONE_NOTE}`,
     effect: "read",
     tags: ["android"],
@@ -301,7 +301,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "adb_packages",
-    title: "List phone apps",
+    title: "List apps on the phone",
     description: `List a phone's installed package names, optionally filtered by a query. ${PHONE_NOTE}`,
     effect: "read",
     tags: ["android"],
@@ -354,7 +354,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "adb_launch_app",
-    title: "Open phone app",
+    title: "Open an app on the phone",
     description: `This opens an app on a real phone: it launches an allowlisted package on a personal phone. ${PHONE_NOTE}`,
     effect: "write",
     tags: ["android"],
@@ -395,7 +395,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "adb_input",
-    title: "Phone input",
+    title: "Send a tap or key to the phone",
     description: `Send touch or key input to a personal phone: tap or swipe at coordinates, type text, or press a key. ${PHONE_NOTE}`,
     effect: "write",
     tags: ["android"],
@@ -491,7 +491,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "adb_open_url",
-    title: "Open URL on phone",
+    title: "Open a link on the phone",
     description: `Open an http or https URL in the browser on a personal phone. ${PHONE_NOTE}`,
     effect: "write",
     tags: ["android"],

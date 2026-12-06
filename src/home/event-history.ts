@@ -1040,7 +1040,7 @@ export function createHomeEventStore(
 
 export const tool: ToolDefinition = {
   name: "home_get_events",
-  title: "Recent home events",
+  title: "See recent home changes",
   description:
     "Get recent state-change events (previous and next state only, never attributes) for configured Home Assistant entity targets that have events enabled. " +
     "History is collected locally by this gateway over a Home Assistant websocket subscription and persisted for at most 7 days (1000 events); it is not backfilled for periods when the collector was disconnected or not yet connected. " +

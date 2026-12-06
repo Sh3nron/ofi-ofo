@@ -359,7 +359,7 @@ function extractServiceEntities(result: unknown): string[] {
 export const tools: ToolDefinition[] = [
   {
     name: "homeassistant_ping",
-    title: "Home Assistant connection",
+    title: "Check the Home Assistant connection",
     description:
       "Check the connection to the user's Home Assistant instance on their LAN. " +
       `${HOME_ASSISTANT_NOTE} Use this first when Home Assistant tools are not answering, to confirm the configured URL and token work.`,
@@ -383,7 +383,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "homeassistant_states",
-    title: "List Home Assistant entities",
+    title: "List Home Assistant devices",
     description:
       "List entities and their current states from the user's Home Assistant instance on their LAN. " +
       `${HOME_ASSISTANT_NOTE} Filter by domain (the part before the dot in an entity id, for example light, sensor or climate) or by a case-insensitive search of the entity id and friendly name, then pass a returned entityId to homeassistant_get_state or homeassistant_history.`,
@@ -456,7 +456,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "homeassistant_get_state",
-    title: "Home Assistant entity state",
+    title: "Check a Home Assistant device",
     description:
       "Get the current state and trimmed attributes of one entity from the user's Home Assistant instance on their LAN. " +
       `${HOME_ASSISTANT_NOTE} Use homeassistant_states first if you do not know the exact entity id.`,
@@ -498,7 +498,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "homeassistant_history",
-    title: "Home Assistant entity history",
+    title: "Read Home Assistant history",
     description:
       "Get recent state history for one entity from the user's Home Assistant instance on their LAN. " +
       `${HOME_ASSISTANT_NOTE} Returns at most ${MAX_HISTORY_POINTS} evenly spaced points over the requested period, so use it for trends rather than every transition.`,
@@ -578,7 +578,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "homeassistant_call_service",
-    title: "Call Home Assistant service",
+    title: "Run a Home Assistant action",
     description:
       "Call a Home Assistant service on the user's Home Assistant instance on their LAN; this changes real devices. " +
       `${HOME_ASSISTANT_NOTE} Ask the user first before calling this for lights, locks, covers or climate devices, and confirm the exact entity and service when the request is ambiguous. For example, domain light with service turn_on and an entityId switches that light on.`,

@@ -171,7 +171,7 @@ function confirmationFrom(rawState: unknown): MediaConfirmation | null {
 
 export const tool: ToolDefinition = {
   name: "media_control",
-  title: "Control media",
+  title: "Control media playback",
   description:
     "Control one configured media target through Home Assistant; this changes real devices. " +
     "Play and pause go only to the target's playback endpoint, volume and mute only to its audio " +

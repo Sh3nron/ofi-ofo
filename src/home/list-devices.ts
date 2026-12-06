@@ -116,7 +116,7 @@ function compareDevices(a: PublicDevice, b: PublicDevice): number {
 
 export const tool: ToolDefinition = {
   name: "home_list_devices",
-  title: "List home devices",
+  title: "List your devices",
   description:
     "List the home devices and scenes the caller is permitted to use with this tool, " +
     "from the gateway's configured device directory only. Returns each one's stable " +

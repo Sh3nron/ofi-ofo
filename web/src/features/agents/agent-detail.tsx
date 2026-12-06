@@ -44,6 +44,7 @@ import {
   formatDateTime,
   formatDuration,
   formatNumber,
+  pluralize,
   relativeTime,
 } from "@/lib/format"
 import { connectionLabel, useToolTitles } from "@/lib/tool-labels"
@@ -351,7 +352,7 @@ export function AgentDetailPage() {
         }
         subtitle={
           <>
-            <span className="mono">Key {shortKeyId(agent.id)}</span> · Created{" "}
+            <span className="mono">Key ofo_{shortKeyId(agent.id)}</span> · Created{" "}
             {formatDate(agent.createdAt)} ·{" "}
             {agent.lastUsedAt
               ? `Used ${relativeTime(agent.lastUsedAt)}`
@@ -399,7 +400,7 @@ export function AgentDetailPage() {
         active={tab === "access"}
         className="grid gap-5 lg:grid-cols-12"
       >
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           <Card>
             {conflict ? (
               <div
@@ -438,7 +439,7 @@ export function AgentDetailPage() {
             )}
           </Card>
         </div>
-        <div className="grid content-start gap-5 lg:col-span-4">
+        <div className="grid min-w-0 content-start gap-5 lg:col-span-4">
           <AgentStatsCard stats={stats.data} loading={stats.isPending} />
           <KeyCard
             revoked={revoked}
@@ -472,7 +473,7 @@ export function AgentDetailPage() {
         active={tab === "key"}
         className="grid gap-5 lg:grid-cols-12"
       >
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           <Card>
             <CardHeader
               title="Connect this agent"
@@ -483,7 +484,7 @@ export function AgentDetailPage() {
             </div>
           </Card>
         </div>
-        <div className="grid content-start gap-5 lg:col-span-4">
+        <div className="grid min-w-0 content-start gap-5 lg:col-span-4">
           <KeyCard
             revoked={revoked}
             onReplace={() => setReplaceOpen(true)}
@@ -718,21 +719,26 @@ function AgentStatsCard({
           {formatNumber(stats?.total ?? 0)}
         </span>
         <span className="text-caption text-ink-2">
-          calls · {formatNumber(stats?.errors ?? 0)} errors
+          {pluralize(stats?.total ?? 0, "call")} ·{" "}
+          {formatNumber(stats?.errors ?? 0)}{" "}
+          {pluralize(stats?.errors ?? 0, "error")}
         </span>
       </div>
-      {calls.length > 1 && (stats?.total ?? 0) > 0 ? (
+      {(stats?.total ?? 0) > 1 && calls.length > 1 ? (
         <Sparkline
           className="mt-3"
           data={calls}
           height={64}
-          label={`Calls by this agent over the last 24 hours: ${formatNumber(
-            stats?.total ?? 0
-          )} calls`}
+          label={`Calls by this agent over the last 24 hours: ${countLabel(
+            stats?.total ?? 0,
+            "call"
+          )}`}
         />
       ) : (
         <p className="mt-3 text-caption text-ink-2">
-          No calls in the last 24 hours.
+          {(stats?.total ?? 0) > 0
+            ? `${countLabel(stats?.total ?? 0, "call")} in the last 24 hours.`
+            : "No calls in the last 24 hours."}
         </p>
       )}
       <p className="mt-2 text-caption text-ink-2">
@@ -837,7 +843,7 @@ function ActivityTab({
       )}
 
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           <Card>
             <CardHeader
               title="Recent calls"
@@ -901,7 +907,7 @@ function ActivityTab({
             </div>
           </Card>
         </div>
-        <div className="lg:col-span-4">
+        <div className="min-w-0 lg:col-span-4">
           <Card>
             <CardHeader title="Most used tools" subtitle="Last 24 hours" />
             <div className="mt-2 divide-y divide-line">

@@ -37,7 +37,7 @@ function sceneDomainFor(entityId: string): string {
 
 export const tool: ToolDefinition = {
   name: "home_run_scene",
-  title: "Run scene",
+  title: "Run a scene",
   description:
     "Run a configured Home Assistant scene or script by its target id. " +
     "This asks Home Assistant to turn on the configured scene.* or script.* entity, which changes real devices and automations in the home. " +

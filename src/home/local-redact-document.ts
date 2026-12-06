@@ -284,7 +284,7 @@ async function redactPdf(
 
 export const tool: ToolDefinition = {
   name: "local_redact_document",
-  title: "Redact a local document",
+  title: "Hide private details in a document",
   description:
     "Create a new workspace artifact from one approved .txt or .pdf file. " +
     "Use exact case-sensitive replacements for UTF-8 .txt or explicit page rectangles " +

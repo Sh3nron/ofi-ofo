@@ -79,10 +79,12 @@ export function DevicesPage() {
               onValueChange={(value) => setFilter(value as Filter)}
               size="sm"
             />
-            <Button variant="primary" onClick={() => setAddOpen(true)}>
-              <Plus className="size-4" aria-hidden />
-              Add Device
-            </Button>
+            {rows.length === 0 ? null : (
+              <Button variant="primary" onClick={() => setAddOpen(true)}>
+                <Plus className="size-4" aria-hidden />
+                Add Device
+              </Button>
+            )}
           </>
         }
       />

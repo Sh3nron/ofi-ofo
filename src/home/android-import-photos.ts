@@ -136,7 +136,7 @@ async function readPhoto(ctx: ToolContext, serial: string, name: string): Promis
 
 export const tool: ToolDefinition = {
   name: "android_import_photos",
-  title: "Android import photos",
+  title: "Import photos from the phone",
   description:
     "Browse JPEG and PNG names in DCIM/Camera on the paired Android device configured for this workspace. " +
     "To copy photos, use action import with up to six explicit names (7 MiB per file). " +

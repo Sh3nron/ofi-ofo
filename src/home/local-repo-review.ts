@@ -327,7 +327,7 @@ function nowMs(ctx: ToolContext): number {
 
 export const tool: ToolDefinition = {
   name: "local_repo_review",
-  title: "Review a local Git repository",
+  title: "Review a code repository",
   description:
     "Read-only review of one configured Git repository target: returns bounded `git status --porcelain` entries " +
     "(paths relative to the configured checkout) together with bounded staged and unstaged diffs for tracked paths. " +

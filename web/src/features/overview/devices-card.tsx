@@ -1,7 +1,6 @@
 import { Link } from "react-router"
 import {
   ArrowRight,
-  ChevronDown,
   Clock,
   MonitorSmartphone,
   SlidersHorizontal,
@@ -18,7 +17,7 @@ import {
   StatusPill,
 } from "@/components"
 import { cn } from "@/lib/utils"
-import { formatNumber } from "@/lib/format"
+import { formatNumber, pluralize } from "@/lib/format"
 import { useDeviceSparklines, useDeviceSummary } from "./api"
 import { NavButton } from "./nav-button"
 import {
@@ -73,15 +72,13 @@ export function DevicesCard({ className }: { className?: string }) {
             <Chip asChild>
               <Link to="/devices">
                 <SlidersHorizontal className="size-3.5" aria-hidden />
-                All types
-                <ChevronDown className="size-3.5 text-ink-2" aria-hidden />
+                All devices
               </Link>
             </Chip>
             <Chip asChild>
               <Link to="/devices">
                 <Clock className="size-3.5" aria-hidden />
-                24H
-                <ChevronDown className="size-3.5 text-ink-2" aria-hidden />
+                Last 24 hours
               </Link>
             </Chip>
             <Chip appearance="ghost" asChild>
@@ -158,7 +155,7 @@ export function DevicesCard({ className }: { className?: string }) {
                 <p className="text-number mt-3.5 leading-none font-[650] tracking-title text-ink">
                   {formatNumber(device.callsToday)}{" "}
                   <span className="text-small font-medium tracking-normal text-ink-2">
-                    calls today
+                    {pluralize(device.callsToday, "call")} today
                   </span>
                 </p>
 
@@ -171,13 +168,17 @@ export function DevicesCard({ className }: { className?: string }) {
                 <div className="mt-auto pt-3">
                   {spark?.isPending ? (
                     <Skeleton className="h-16 w-full rounded-xl" />
-                  ) : (
+                  ) : series.some((value) => value > 0) ? (
                     <Sparkline
                       data={series}
                       height={64}
                       color={deviceSparkColor(device.status)}
                       label={`Calls for ${device.name} over the last 24 hours`}
                     />
+                  ) : (
+                    <div className="grid h-16 place-items-center rounded-xl border border-dashed border-line text-caption text-ink-3">
+                      No calls in the last 24 hours
+                    </div>
                   )}
                 </div>
               </Link>

@@ -12,7 +12,7 @@ import { homeImage, requireHome, requireTarget } from "./contract.ts"
  */
 export const tool: ToolDefinition = {
   name: "android_screenshot",
-  title: "Android screenshot",
+  title: "Take a screenshot",
   description:
     "Capture a single still screenshot from a configured Android device. " +
     "Pass the targetId of an Android target granted for this tool; the result is " +

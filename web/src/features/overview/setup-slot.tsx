@@ -412,9 +412,6 @@ function RemoteAccessCard({
           <p className="mt-2 text-sm text-ink-2">
             Remote access is off. Agents can only connect on this network.
           </p>
-          <p className="mt-1.5 text-caption text-ink-2">
-            {tunnelStatusText(tunnel.data?.status.state, remoteOn)}
-          </p>
           <p className="mt-3 text-caption text-ink-2">
             Turn it on when an agent needs to connect from outside.
           </p>

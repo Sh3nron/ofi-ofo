@@ -167,8 +167,8 @@ export function NewAgentSheet({
           setError(null)
           setStep(1)
         }}
-        doneLabel={step === 1 ? "Next" : step === 3 ? "Done" : undefined}
-        onDone={step === 1 ? goNext : step === 3 ? requestClose : undefined}
+        doneLabel={step === 3 ? "Done" : undefined}
+        onDone={step === 3 ? requestClose : undefined}
         doneDisabled={step === 1 ? !nameValid : false}
         size="md"
         stickyFooter

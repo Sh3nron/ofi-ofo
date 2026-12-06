@@ -297,7 +297,6 @@ function DeviceRow({
         subtitle={itemSubtitle(item, draft)}
         onClick={onToggleExpanded}
         aria-expanded={expanded}
-        aria-label={`${expanded ? "Hide" : "Show"} tools for ${item.name}`}
         chevron={false}
         actions={
           <button

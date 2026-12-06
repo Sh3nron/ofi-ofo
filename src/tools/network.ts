@@ -155,7 +155,7 @@ async function sendMagicPacket(
 export const tools: ToolDefinition[] = [
   {
     name: "network_probe",
-    title: "Network probe",
+    title: "Check a network address",
     description:
       "Check whether a host and TCP port answer on this network, resolving " +
       "the host with DNS first. Use it for printer, router or NAS " +
@@ -231,7 +231,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: "network_wake_on_lan",
-    title: "Wake on LAN",
+    title: "Wake a sleeping computer",
     description:
       "Send a Wake-on-LAN magic packet to a MAC address on this network so " +
       "a sleeping machine powers on. Use it only when the user asks to wake " +

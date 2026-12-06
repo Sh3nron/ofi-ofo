@@ -485,7 +485,7 @@ function checkedSnapshotId(value: unknown): number {
 
 export const browserReadSharedTabTool: ToolDefinition = {
   name: "browser_read_shared_tab",
-  title: "Read shared browser tab",
+  title: "Read a shared browser tab",
   description:
     "Read tabs shared with this gateway: tabs the workstation user lent to agents (browser toolbar) " +
     "and tabs this gateway created. action 'list' (default) lists them; 'snapshot' returns a bounded " +
@@ -611,7 +611,7 @@ export const browserReadSharedTabTool: ToolDefinition = {
 
 export const browserControlTool: ToolDefinition = {
   name: "browser_control",
-  title: "Control browser tab",
+  title: "Control a shared browser tab",
   description:
     "Control one lent or gateway-created browser tab on the workstation companion; 'open' creates a new " +
     "managed background tab at an allowlisted http(s) origin, 'navigate' moves an existing managed/lent tab. " +

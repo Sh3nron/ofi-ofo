@@ -352,7 +352,7 @@ function isMissingBinaryError(error: unknown): boolean {
 
 export const tool: ToolDefinition = {
   name: "local_document_process",
-  title: "Process a local document",
+  title: "Convert or read a document",
   description:
     "Run one fixed document operation on workspace files chosen by targetId " +
     "plus artifactIds (selected artifacts) or files (relative workspace " +

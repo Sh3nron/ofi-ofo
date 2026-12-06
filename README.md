@@ -51,7 +51,7 @@ shell. Run it on a trusted LAN and treat its keys like passwords.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
-    <img src="docs/assets/dashboard.png" alt="OFI OFO dashboard with top navigation, agent key, device and tool counts, the MCP endpoint, tunnel status, and recent activity." width="960">
+    <img src="docs/assets/dashboard.png" alt="OFI OFO dashboard in the Violet light theme: top navigation, the most-used device cards with 24-hour sparklines, an activity-by-device ring, the Remote access card, an agent activity chart, and agent tiles." width="960">
   </picture>
 </p>
 
@@ -80,13 +80,15 @@ approved NAS mount.
 The dashboard is a React app served by the gateway at
 `http://<gateway-ip>:7420/`. It has six areas:
 
-- **Overview** — gateway health, agent/device/tool counts, the MCP endpoint,
-  tunnel status and recent activity.
-- **Agents** — create an agent, then open it to change Access, copy its key or
-  revoke it.
+- **Overview** — the most-used devices with 24-hour sparklines, activity by
+  device, a Get set up or Remote access card, calls over time, and the agents
+  used most recently.
+- **Agents** — create an agent, then open it to change Access, replace its key
+  or revoke it.
 - **Devices** — paired phones, Home Assistant and other targets; open one to
   pair, test or change per-device grants.
-- **Requests** — pending device actions, collected by the bell in the top bar.
+- **Requests** — pending file requests from agents, collected by the bell in
+  the top bar.
 - **Activity** — the audit log, with filters and export.
 - **Settings** — General (address, Appearance), Remote access (the tunnel and
   public MCP URL), Tools, Account (password and signed-in sessions) and
@@ -219,9 +221,9 @@ including where each install keeps its data.
 1. **Claim the dashboard.** Open `http://<gateway-ip>:7420/`, paste the setup
    token, and choose an admin username and password (10–200 characters).
 2. **Create a narrow agent.** Go to **Agents → New Agent**, name it
-   `My agent`, choose **Can view**, turn tools off, select only
-   `system_info`, and copy the `ofo_…` key when it appears. It is shown
-   once.
+   `My agent`, choose **Can view**, tick **Gateway**, and copy the `ofo_…` key
+   when it appears. It is shown once. Use *Fine-tune individual tools* if you
+   want only **Check the gateway**.
 3. **Add the MCP server.** In your client, add a **Streamable HTTP** server:
    - URL: `http://<gateway-ip>:7420/mcp`
    - Header: `Authorization: Bearer ofo_<keyId>.<secret>`
@@ -240,7 +242,7 @@ including where each install keeps its data.
 
 The key sees only the tools in its allowlist. `viewer` keys can call read
 tools; `operator` keys can also call write tools. Home and workstation tools
-need a second, per-target grant in **Settings › Advanced**. See
+need a per-device grant in the agent's **Access**. See
 [keys and roles](docs/operations.md#keys-and-roles) and
 [connecting an MCP client](docs/operations.md#connecting-an-mcp-client).
 

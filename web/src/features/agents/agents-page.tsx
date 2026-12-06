@@ -145,10 +145,12 @@ export function AgentsPage() {
               value={tab}
               onValueChange={setTab}
             />
-            <Button variant="primary" onClick={() => setNewOpen(true)}>
-              <Plus className="size-4" aria-hidden />
-              New Agent
-            </Button>
+            {tab === "active" && active.length === 0 ? null : (
+              <Button variant="primary" onClick={() => setNewOpen(true)}>
+                <Plus className="size-4" aria-hidden />
+                New Agent
+              </Button>
+            )}
           </>
         }
       />

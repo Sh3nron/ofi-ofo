@@ -700,7 +700,7 @@ function rejectedIppStatus(parsed: ParsedIppPrintJobResponse): HomeToolError {
 
 export const tool: ToolDefinition = {
   name: "printer_submit_job",
-  title: "Submit print job",
+  title: "Print a document",
   description:
     "Submit exactly one PDF print job to a configured printer target on the " +
     "user's network. The printer target is chosen by targetId; its ipp:// or " +

@@ -18,7 +18,7 @@ const MAX_TARGET_ID_LENGTH = 200
  */
 export const tool: ToolDefinition = {
   name: "camera_snapshot",
-  title: "Camera snapshot",
+  title: "Take a camera snapshot",
   description:
     "Take one still snapshot from a configured camera target and return it " +
     "as a base64 PNG or JPEG image. Pass targetId, the id of a camera target " +

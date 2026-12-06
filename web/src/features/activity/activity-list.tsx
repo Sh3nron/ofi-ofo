@@ -165,7 +165,6 @@ export function ActivityList({
                   })
                 }
                 chevron={false}
-                aria-label={`${isOpen ? "Hide" : "Show"} details for ${title} by ${entry.caller}`}
                 leading={
                   <IconTile
                     icon={entry.ok ? Check : AlertTriangle}
@@ -190,7 +189,7 @@ export function ActivityList({
                         {formatDuration(entry.durationMs)}
                       </span>
                     ) : null}
-                    <span className="num hidden text-caption text-ink-3 md:inline" title={formatDateTime(entry.at)}>
+                    <span className="num hidden text-caption text-ink-3 first-letter:uppercase md:inline" title={formatDateTime(entry.at)}>
                       {relativeTime(entry.at)}
                     </span>
                     <StatusPill tone={entry.ok ? "ok" : "bad"}>

@@ -6,7 +6,7 @@ import { schema } from "./validate.ts"
 export const tools: ToolDefinition[] = [
   {
     name: "system_info",
-    title: "System info",
+    title: "Check the gateway",
     description:
       "Report the gateway host's hostname, operating system platform and " +
       "release, CPU architecture, uptime and Node version. Use it to " +

@@ -162,7 +162,10 @@ export function TabPanel({
       id={tabPanelId(idBase, value)}
       aria-labelledby={tabId(idBase, value)}
       tabIndex={0}
-      className={cn("focus-visible:outline-none", className)}
+      className={cn(
+        "rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        className
+      )}
       {...props}
     >
       {children}

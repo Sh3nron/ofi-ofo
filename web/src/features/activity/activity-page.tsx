@@ -215,9 +215,10 @@ export function ActivityPage() {
 
   const ringSegments = React.useMemo(() => {
     const items = stats?.byItem ?? []
-    const top = items.slice(0, 6)
-    const rest = items.slice(6).reduce((sum, item) => sum + item.calls, 0)
-    return rest > 0 ? [...top, { id: "__other", name: `Other (${items.length - 6})`, calls: rest }] : top
+    // Six distinct chart colours: five named devices plus one grouped Other.
+    const top = items.slice(0, 5)
+    const rest = items.slice(5).reduce((sum, item) => sum + item.calls, 0)
+    return rest > 0 ? [...top, { id: "__other", name: `Other (${items.length - 5})`, calls: rest }] : top
   }, [stats?.byItem])
 
   const topTools = React.useMemo(() => {

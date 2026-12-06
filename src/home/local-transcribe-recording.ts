@@ -476,7 +476,7 @@ function transcriptArtifactName(openedName: string): string {
 
 export const tool: ToolDefinition = {
   name: "local_transcribe_recording",
-  title: "Transcribe a recording locally",
+  title: "Transcribe a recording",
   description:
     "Transcribe one 60-second window of one recording already selected in the " +
     "caller's workspace (pass targetId of a workspace target and the workspace " +

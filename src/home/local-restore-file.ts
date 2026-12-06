@@ -70,7 +70,7 @@ function parseInventory(bytes: Buffer): string[] {
 
 export const tool: ToolDefinition = {
   name: "local_restore_file",
-  title: "Restore a file from a local snapshot",
+  title: "Restore an earlier file",
   description:
     "Copy one file from a named snapshot under an approved read-only backup workspace " +
     "(snapshots/<snapshot>/<file>) into a new private artifact. Pass a workspace " +
