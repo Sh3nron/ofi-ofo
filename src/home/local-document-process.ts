@@ -611,7 +611,9 @@ export const tool: ToolDefinition = {
     let dir: string | undefined
     try {
       try {
-        dir = await mkdtemp(path.join(tmpdir(), "ofi-document-process-"))
+        dir = await mkdtemp(
+          path.join(tmpdir(), `ofi-document-process-${process.pid}-`)
+        )
       } catch {
         throw unavailable(
           "A private temporary directory could not be created for document processing."

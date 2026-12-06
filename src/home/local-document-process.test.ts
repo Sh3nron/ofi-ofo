@@ -248,7 +248,7 @@ async function expectHomeError(
   return homeError
 }
 
-const TEMP_PREFIX = "ofi-document-process-"
+const TEMP_PREFIX = `ofi-document-process-${process.pid}-`
 
 async function tempDirs(): Promise<string[]> {
   return (await readdir(tmpdir()))

@@ -80,7 +80,11 @@ function sqliteBytes(setup: string): Buffer {
 }
 
 function stagedDirNames(entries: string[]): string[] {
-  return entries.filter((entry) => entry.startsWith("ofi-local-query-table-")).sort()
+  return entries
+    .filter((entry) =>
+      entry.startsWith(`ofi-local-query-table-${process.pid}-`)
+    )
+    .sort()
 }
 
 async function currentStagedDirs(): Promise<string[]> {

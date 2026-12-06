@@ -1101,7 +1101,9 @@ async function querySqlite(
   let db: DatabaseSync | undefined
   try {
     try {
-      dir = await mkdtemp(path.join(os.tmpdir(), "ofi-local-query-table-"))
+      dir = await mkdtemp(
+        path.join(os.tmpdir(), `ofi-local-query-table-${process.pid}-`)
+      )
       await chmod(dir, 0o700).catch(() => {})
       const stagedPath = path.join(dir, "staged.db")
       await writeFile(stagedPath, bytes, { mode: 0o600, flag: "wx" })
