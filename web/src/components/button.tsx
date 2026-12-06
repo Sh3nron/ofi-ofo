@@ -3,14 +3,14 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { Loader2 } from "lucide-react"
 import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
-import { Button as UiButton } from "@/components/ui/button"
 
 const button = cva(
   [
     "inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap",
     "shadow-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60",
     "focus-visible:ring-offset-0 focus-visible:outline-none active:translate-y-0",
-    "disabled:pointer-events-none disabled:opacity-40",
+    "disabled:pointer-events-none disabled:opacity-40 select-none",
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   ],
   {
     variants: {
@@ -48,8 +48,9 @@ export type ButtonVariant = NonNullable<
 export type ButtonSize = NonNullable<VariantProps<typeof button>["size"]>
 
 export interface ButtonProps
-  extends Omit<React.ComponentProps<typeof UiButton>, "variant" | "size">,
+  extends React.ComponentProps<"button">,
     VariantProps<typeof button> {
+  asChild?: boolean
   loading?: boolean
 }
 
@@ -85,11 +86,11 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       )
     }
     return (
-      <UiButton
+      // A plain <button>: the shadcn base button carries its own hover and
+      // dark-mode classes, which would override these variants.
+      <button
         ref={ref}
         type={type ?? "button"}
-        variant="ghost"
-        size="default"
         disabled={disabled || loading}
         aria-busy={loading || undefined}
         className={cn(button({ variant, size }), className)}
@@ -97,7 +98,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       >
         {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
         {children}
-      </UiButton>
+      </button>
     )
   }
 )
