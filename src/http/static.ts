@@ -74,8 +74,16 @@ export async function serveStatic(
   }
   if (file.endsWith(".html")) {
     headers["cache-control"] = "no-store"
+    // script-src stays strict. style-src needs 'unsafe-inline' because Radix
+    // (popover/sheet positioning) and Motion/Bklit set element style attributes
+    // at runtime; React writes style props into the same attribute. CSP treats
+    // both inline <style> and style="" as inline style, so there is no stricter
+    // option that still lets those libraries position their layers.
     headers["content-security-policy"] =
-      "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  } else if (/\/assets\/.+-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/.test(file)) {
+    // Vite fingerprints files under /assets/. They can be cached forever.
+    headers["cache-control"] = "public, max-age=31536000, immutable"
   } else {
     headers["cache-control"] = "no-cache"
   }

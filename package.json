@@ -23,7 +23,10 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "check:syntax": "node --check bin/ofi-ofo.mjs && node --check src/web/app.js && bash -c 'for script in install/*.sh; do bash -n \"$script\" || exit 1; done'",
-    "check": "npm run check:syntax && npm run typecheck && npm test"
+    "check": "npm run check:syntax && npm run typecheck && npm test",
+    "web:dev": "npm --prefix web run dev",
+    "web:build": "npm --prefix web run build",
+    "web:typecheck": "npm --prefix web run typecheck"
   },
   "dependencies": {
     "@opentunnel/client": "^0.7.0"

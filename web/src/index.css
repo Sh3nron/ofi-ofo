@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@import "./styles/primitives.css";
+@import "./styles/semantic.css";
+@import "./styles/theme-mapping.css";
+@import "./styles/base.css";
+
+/*
+ * shadcn primitives keep their dark: utilities working. `data-scheme` is set on
+ * <html> by public/theme-init.js before first paint, so this matches the OS and
+ * the dev kit's forced-scheme preview without an in-app appearance toggle.
+ */
+@custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));

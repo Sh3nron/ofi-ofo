@@ -1,0 +1,113 @@
+/*
+ * Semantic tokens. Components and features use these names only; the palette
+ * primitives above are free to change per theme and per OS appearance.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces and elevation */
+  --bg: var(--p-bg);
+  --surface: var(--p-surface);
+  --surface-2: var(--p-surface-2);
+  --surface-3: var(--p-surface-3);
+  --surface-alpha: var(--p-surface-alpha);
+  --surface-inset: var(--p-surface-inset);
+  --glass: var(--p-glass);
+  --glass-strong: var(--p-glass-strong);
+  --glass-border: var(--p-glass-border);
+  --overlay: var(--p-overlay);
+  --ambient-1: var(--p-ambient-1);
+  --ambient-2: var(--p-ambient-2);
+  --ambient-3: var(--p-ambient-3);
+
+  /* Hairlines */
+  --line: var(--p-line);
+  --line-2: var(--p-line-2);
+
+  /* Ink */
+  --ink: var(--p-ink);
+  --ink-2: var(--p-ink-2);
+  --ink-3: var(--p-ink-3);
+
+  /* Brand and status */
+  --accent: var(--p-accent);
+  --accent-2: var(--p-accent-2);
+  --accent-soft: var(--p-accent-soft);
+  --accent-line: var(--p-accent-line);
+  --on-accent: var(--p-on-accent);
+  --ok: var(--p-ok);
+  --ok-ink: var(--p-ok-ink);
+  --ok-bg: var(--p-ok-bg);
+  --warn: var(--p-warn);
+  --warn-ink: var(--p-warn-ink);
+  --warn-bg: var(--p-warn-bg);
+  --danger: var(--p-danger);
+  --danger-ink: var(--p-danger-ink);
+  --danger-bg: var(--p-danger-bg);
+  --neutral-ink: var(--p-neutral-ink);
+  --neutral-bg: var(--p-neutral-bg);
+
+  /* Chart palette (multi-hue, distinguishable in every theme) */
+  --chart-1: var(--p-chart-1);
+  --chart-2: var(--p-chart-2);
+  --chart-3: var(--p-chart-3);
+  --chart-4: var(--p-chart-4);
+  --chart-5: var(--p-chart-5);
+  --chart-6: var(--p-chart-6);
+
+  /* Radii */
+  --radius-sheet: 28px;
+  --radius-card: 24px;
+  --radius-tile: 18px;
+  --radius-inner: 14px;
+  --radius-input: 12px;
+  --radius: 12px;
+
+  /* Spacing scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 1.75rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Type scale */
+  --type-caption: 12.5px;
+  --type-small: 13px;
+  --type-body: 15px;
+  --type-headline: 15px;
+  --type-title: 20px;
+  --type-large-title: 28px;
+  --type-number: 30px;
+  --weight-body: 450;
+  --weight-medium: 550;
+  --weight-headline: 650;
+  --weight-bold: 700;
+  --leading-body: 1.45;
+  --leading-tight: 1.15;
+  --tracking-tight: -0.01em;
+  --tracking-title: -0.02em;
+
+  /* Shadows */
+  --shadow-card: 0 1px 0 color-mix(in srgb, var(--bg) 20%, transparent);
+  --shadow-popover: 0 24px 60px color-mix(in srgb, var(--bg) 70%, transparent);
+  --shadow-sheet: 0 30px 80px color-mix(in srgb, var(--bg) 78%, transparent);
+  --shadow-savebar: 0 16px 40px color-mix(in srgb, var(--bg) 60%, transparent);
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+[data-scheme="light"] {
+  color-scheme: light;
+}
