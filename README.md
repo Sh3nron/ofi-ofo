@@ -48,14 +48,12 @@ shell. Run it on a trusted LAN and treat its keys like passwords.
 > verification, described in [the guides](docs/README.md). Expect a young
 > project and pin a known commit for important deployments.
 
-<!--
-Dashboard screenshot placeholder. The dashboard agent supplies
-docs/assets/dashboard.png. When the file lands, uncomment this block:
-
 <p align="center">
-  <img src="docs/assets/dashboard.png" alt="OFI OFO dashboard showing agent keys, paired devices, tunnel status, and recent activity" width="960">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png">
+    <img src="docs/assets/dashboard.png" alt="OFI OFO dashboard overview showing agent key, device and tool counts, tunnel status, MCP connection instructions, and recent tool activity." width="960">
+  </picture>
 </p>
--->
 
 ## What you can connect
 

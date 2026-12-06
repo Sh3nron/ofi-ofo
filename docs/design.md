@@ -143,7 +143,8 @@ either a JSON-RPC error or a tool result with `isError: true`.
 
 Settings: `bind`, `port`, `tunnelEnabled`, `tunnelPort`, `tunnelRoute`,
 `publicUrl`, `logLevel`, `tools`. Changing `bind`, `port`,
-`tunnelPort` or `tunnelRoute` requires a restart; the response says so.
+`tunnelPort`, `tunnelRoute`, or `logLevel` requires a restart; the response
+says so.
 `mcpUrl` is the tunnel MCP URL while the tunnel is online, or
 `<OFIOFO_PUBLIC_URL>/mcp` when the tunnel is off and a public URL is set.
 
