@@ -93,7 +93,14 @@ fake device responses and test grants at the actual MCP/REST boundary.
 
 ## HTTP contract
 
-All bodies are JSON. Errors are `{ "error": string }` with a 4xx/5xx status.
+All bodies are JSON. Dashboard, setup, and auth errors are
+`{ "error": string }` with a 4xx/5xx status. A failed
+`POST /v1/tools/:tool` returns
+`{ "ok": false, "error": { "code", "message" } }`, with the status mapped
+from the code: `unknown_tool` 404, `denied` 403, `invalid` 400, `timeout`
+504, `too_large` 413, `unavailable` 404, `unsupported` 422, `offline` 503,
+otherwise 500. Oversized JSON bodies are rejected with 413. MCP failures are
+either a JSON-RPC error or a tool result with `isError: true`.
 
 ### Public
 
@@ -129,7 +136,7 @@ All bodies are JSON. Errors are `{ "error": string }` with a 4xx/5xx status.
 | `GET /api/audit` | `limit, tool, via, ok, since` | `{ entries }` |
 | `DELETE /api/audit` | | `{ ok }` |
 | `GET /api/events` | | SSE: `hello`, `audit`, `status`, `tunnel` |
-| `GET /api/tunnel` | | `{ status, settings }` |
+| `GET /api/tunnel` | | `{ status, settings, mcpUrl }` |
 | `POST /api/tunnel/start` | | `{ status }` |
 | `POST /api/tunnel/stop` | | `{ status }` |
 | `POST /api/tunnel/restart` | | `{ status }` |
@@ -137,6 +144,8 @@ All bodies are JSON. Errors are `{ "error": string }` with a 4xx/5xx status.
 Settings: `bind`, `port`, `tunnelEnabled`, `tunnelPort`, `tunnelRoute`,
 `publicUrl`, `logLevel`, `tools`. Changing `bind`, `port`,
 `tunnelPort` or `tunnelRoute` requires a restart; the response says so.
+`mcpUrl` is the tunnel MCP URL while the tunnel is online, or
+`<OFIOFO_PUBLIC_URL>/mcp` when the tunnel is off and a public URL is set.
 
 ### Key (LAN or tunnel)
 
@@ -146,6 +155,11 @@ Settings: `bind`, `port`, `tunnelEnabled`, `tunnelPort`, `tunnelRoute`,
 | `GET /v1/tools` | | `{ tools: [{ name, title, description, inputSchema, effect }] }` |
 | `POST /v1/tools/:tool` | tool arguments | `{ ok: true, result }` or `{ ok: false, error: { code, message } }` |
 | `GET /v1/audit` | `limit` | `{ entries }` (only this caller's calls) |
+
+On the dashboard listener, a signed-in admin session may also call `/v1`
+routes; the tunnel listener requires an agent key. `/v1` is rate-limited to
+120 requests per minute per key or session, and excess requests get `429`
+with `{ "error": "Too many requests." }`.
 
 Audit history is scoped to the key ID, so renaming a key does not change
 its history. Entries from older releases without key IDs are available in

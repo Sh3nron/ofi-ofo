@@ -494,6 +494,13 @@ on the gateway host itself distinguishes "gateway down" from "network
 path blocked". For a Proxmox LXC, confirm the container's IP
 (`pct exec <CTID> -- hostname -I`) — DHCP leases change.
 
+### Gateway exits at startup with a state-file error
+
+The gateway refuses to start when `gateway.json` is not valid JSON or is not
+a JSON object, and prints the file path. Restore a backup of the data
+directory, or remove that file to start with fresh state — removing it also
+discards keys, devices, and the tunnel identity.
+
 ### Tunnel shows offline / error
 
 Open the dashboard's tunnel section (or `journalctl -u ofi-ofo` /
@@ -586,11 +593,15 @@ The CLI is also available as `./bin/ofi-ofo.mjs` in a checkout:
 
 | Command | Purpose |
 | --- | --- |
-| `serve [--port <port>] [--bind <address>]` | Start the gateway. `serve` is the default when no command is given; pass it explicitly when using bind or port flags. Supplied flags are saved. |
+| `serve [--port <port>] [--bind <address>]` | Start the gateway. `serve` is the default when no command is given or when the first argument is a flag; supplied flags are saved. |
 | `status` / `doctor` | Inspect state or run diagnostics. |
 | `setup-token` | Retrieve the initial token before the dashboard is claimed. |
 | `key create <name> [--role operator\|viewer] [--tools a,b,c]` | Create an agent key and print its token once. |
 | `key list` / `key revoke <keyId>` | List or revoke agent keys. |
+
+`key create` accepts `--role operator|viewer` and a comma-separated `--tools`
+list. An unknown role, an empty `--tools`, or an unknown tool name is
+rejected before a key is created.
 
 Prefer the dashboard for key management while the gateway is running. The
 CLI key commands edit the state file offline; stop the gateway before using them.
@@ -680,7 +691,7 @@ directory is selected on each launch.
 | `OFIOFO_TUNNEL` | off (`1` enables) | Publish `/mcp`, `/v1`, and scoped desktop companion endpoints through OpenTunnel |
 | `OFIOFO_TUNNEL_PORT` | `7421` | Loopback tunnel listener port |
 | `OFIOFO_TUNNEL_ROUTE` | `ofi-ofo` | Stable route name in the public hostname |
-| `OFIOFO_PUBLIC_URL` | empty | Optional label for a deployment behind your own reverse proxy. It is saved with settings; the gateway does not currently derive an MCP URL from it. |
+| `OFIOFO_PUBLIC_URL` | empty | Public base URL to advertise when OpenTunnel is off; agents use `<url>/mcp`. |
 | `OFIOFO_LOG_LEVEL` | `info` | `debug` or `info` from the environment; the dashboard also offers `warn` and `error` |
 
 Tool-specific variables are read at call time:

@@ -193,12 +193,12 @@ Notes:
 - Off-host endpoints must be HTTPS (the config validator already enforces
   this); loopback may be HTTP.
 - `tokenEnv` names the gateway environment variable holding the companion
-  token. As shipped, the config validator only accepts
-  `OFIOFO_COMPANION_*` names — use `OFIOFO_COMPANION_BROWSER_TOKEN` on the
-  gateway (the companion accepts that name too) until the validator is
-  widened to also accept `OFIOFO_BROWSER_TOKEN`.
-- The gateway binary must be given that variable (same value as the
-  companion's token). It is never returned by any tool.
+  token. The config validator requires an `OFIOFO_COMPANION_*` name. The
+  gateway reads that variable, then falls back to `OFIOFO_BROWSER_TOKEN`
+  and `OFIOFO_COMPANION_BROWSER_TOKEN` if it is unset; give it the same
+  secret as the companion.
+- The gateway binary must be given that variable. It is never returned by
+  any tool.
 - A `viewer` key can only ever call the read tool (gateway policy blocks
   write effects for viewers regardless of grants); an `operator` key still
   needs the explicit `browser_control` grant above.

@@ -135,16 +135,17 @@ controlling the shared tab within the origin allowlist. There is no
 arbitrary browsing, cookie, history, or profile access through these
 tools. See [`browser_control`](tools/browser_control.md).
 
-Token environment roles are deliberately separate and both are required:
+Token environment roles are separate, and both processes must be given the
+same secret value:
 
 - **Gateway side (config):** `tokenEnv` in home config must name an
-  `OFIOFO_COMPANION_*` variable (the config parser enforces this), and
-  the gateway process environment under that name holds the shared
-  secret. The secret value never appears in config or results.
-- **Workstation side (companion):** `companion/browser.mjs` reads its
-  own `OFIOFO_BROWSER_TOKEN` environment variable. The two processes
-  must be given the same secret value under their respective names;
-  neither side accepts the other's variable name as configuration.
+  `OFIOFO_COMPANION_*` variable (the config parser enforces this). The
+  gateway reads that variable; if it is unset, it falls back to
+  `OFIOFO_BROWSER_TOKEN`, then `OFIOFO_COMPANION_BROWSER_TOKEN`. The secret
+  value never appears in config or results.
+- **Workstation side (companion):** `companion/browser.mjs` reads
+  `OFIOFO_BROWSER_TOKEN`, falling back to
+  `OFIOFO_COMPANION_BROWSER_TOKEN`.
 
 Tested against the paired Browse 0.3.1 extension in a disposable Chromium profile on a dedicated
 relay — `open` → `snapshot` → ref `click` with the observed outcome,
