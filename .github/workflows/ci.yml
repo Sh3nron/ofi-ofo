@@ -156,7 +156,7 @@ jobs:
       - name: Verify tunnel setting, volume name and setup token
         run: |
           sudo grep -Fx 'OFIOFO_TUNNEL=0' /opt/ofi-ofo/.env
-          test "$(sudo stat -c %a /opt/ofi-ofo/.env)" = 600
+          test "$(sudo stat -c %a /opt/ofi-ofo/.env)" = 644
           docker volume ls --format '{{.Name}}' | grep -Fx ofi-ofo-data
           curl --fail --silent --show-error http://127.0.0.1:7420/api/health | jq -e '.ok == true'
           test "$(docker exec ofi-ofo node -e 'const state = require("/data/gateway.json"); process.stdout.write(String(state.settings.tunnelEnabled))')" = false

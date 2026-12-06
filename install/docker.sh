@@ -304,7 +304,9 @@ fetch_source() {
 # write_compose_env — persist first-run settings for Compose in the install
 # directory. Compose reads .env for ${OFIOFO_TUNNEL}, ${OFIOFO_BIND} and
 # ${OFIOFO_PORT}. An existing user .env is never overwritten (on update it is
-# carried across from the previous install).
+# carried across from the previous install). The values are flags, not
+# secrets, and the file is world-readable so a docker-group user can later
+# run `docker compose` in this root-owned directory.
 write_compose_env() {
   local target="${INSTALL_DIR}/.env"
   local previous=""
@@ -315,7 +317,7 @@ write_compose_env() {
   fi
 
   if [[ -n "$previous" ]]; then
-    run_root install -m 0600 "$previous" "$target"
+    run_root install -m 0644 "$previous" "$target"
     msg_info "Kept the existing Compose settings from ${previous}."
     return 0
   fi
@@ -334,8 +336,8 @@ write_compose_env() {
   fi
 
   printf '%s\n' "${lines[@]}" | run_root tee "$target" >/dev/null
-  run_root chmod 0600 "$target"
-  msg_ok "Saved first-run Compose settings to ${target} (0600)."
+  run_root chmod 0644 "$target"
+  msg_ok "Saved first-run Compose settings to ${target}."
 }
 
 # compose_up — run Compose in the install directory. Compose reads the
