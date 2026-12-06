@@ -20,6 +20,8 @@
   --ambient-1: var(--p-ambient-1);
   --ambient-2: var(--p-ambient-2);
   --ambient-3: var(--p-ambient-3);
+  --promo-1: var(--p-promo-1);
+  --promo-2: var(--p-promo-2);
 
   /* Hairlines */
   --line: var(--p-line);

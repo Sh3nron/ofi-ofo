@@ -5,7 +5,13 @@
 
   html {
     min-height: 100%;
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(1100px 700px at 0% 0%, var(--ambient-1) 0%, transparent 60%),
+      radial-gradient(900px 700px at 100% 100%, var(--ambient-2) 0%, transparent 60%),
+      radial-gradient(700px 500px at 0% 100%, var(--ambient-3) 0%, transparent 65%);
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
     -webkit-text-size-adjust: 100%;
     font-family: var(--font-sans);
   }
@@ -14,13 +20,8 @@
     min-height: 100vh;
     margin: 0;
     padding: 0;
-    background-color: var(--bg);
-    background-image:
-      radial-gradient(1100px 700px at 0% 0%, var(--ambient-1) 0%, transparent 60%),
-      radial-gradient(900px 700px at 100% 100%, var(--ambient-2) 0%, transparent 60%),
-      radial-gradient(700px 500px at 0% 100%, var(--ambient-3) 0%, transparent 65%);
-    background-repeat: no-repeat;
-    background-size: 100% 100%;
+    display: flow-root;
+    background: transparent;
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: var(--type-body);
@@ -98,12 +99,12 @@
     background:
       radial-gradient(
         400px 260px at 20% 85%,
-        color-mix(in srgb, var(--chart-3) 35%, transparent),
+        var(--promo-1),
         transparent 70%
       ),
       radial-gradient(
         380px 300px at 90% 60%,
-        color-mix(in srgb, var(--accent) 40%, transparent),
+        var(--promo-2),
         transparent 70%
       );
   }

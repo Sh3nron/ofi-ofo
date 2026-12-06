@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { countLabel, formatNumber, formatTime } from "@/lib/format"
+import { countLabel, formatDate, formatDateTime, formatNumber, formatTime } from "@/lib/format"
 import AreaChart, { Area } from "@/components/charts/area-chart"
 import { Grid } from "@/components/charts/grid"
 import { XAxis } from "@/components/charts/x-axis"
@@ -101,6 +101,14 @@ function ActivityAreaChartImpl({
     [data]
   )
 
+  // Label by time of day for short ranges, by date once the data spans days.
+  const spanMs =
+    points.length > 1
+      ? points[points.length - 1]!.date.getTime() - points[0]!.date.getTime()
+      : 0
+  const tickLabel = spanMs > 36 * 3600_000 ? formatDate : formatTime
+  const rowLabel = spanMs > 36 * 3600_000 ? formatDateTime : formatTime
+
   const totalCalls = points.reduce((sum, point) => sum + point.calls, 0)
   const totalErrors = points.reduce((sum, point) => sum + point.errors, 0)
   const generatedSummary = `${countLabel(totalCalls, "call")} in this period · ${countLabel(totalErrors, "error")}${showErrors ? " (dashed)" : ""}`
@@ -146,7 +154,7 @@ function ActivityAreaChartImpl({
           <TerminalValueBadge dataKey="calls" suffix={valueSuffix} />
           <XAxis
             numTicks={{ base: 3, sm: 4, md: 5, lg: 6 }}
-            labels={points.map((point) => formatTime(point.date))}
+            labels={points.map((point) => tickLabel(point.date))}
           />
           {showTooltip ? <ChartTooltip /> : null}
         </AreaChart>
@@ -163,7 +171,7 @@ function ActivityAreaChartImpl({
         <tbody>
           {points.map((point) => (
             <tr key={point.date.toISOString()}>
-              <th scope="row">{formatTime(point.date)}</th>
+              <th scope="row">{rowLabel(point.date)}</th>
               <td>{point.calls}</td>
               {showErrors ? <td>{point.errors}</td> : null}
             </tr>

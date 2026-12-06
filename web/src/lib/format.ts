@@ -34,8 +34,10 @@ export function relativeTime(value: Date | number | string | null | undefined): 
 
   if (abs < 45) return "just now"
   if (abs < 90) return "1 min ago"
-  if (abs < 60 * 60) return RELATIVE.format(Math.round(seconds / 60), "minute")
-  if (abs < 60 * 60 * 24) return RELATIVE.format(Math.round(seconds / 3600), "hour")
+  const future = seconds > 0
+  const short = (n: number, unit: string) => (future ? `in ${n} ${unit}` : `${n} ${unit} ago`)
+  if (abs < 60 * 60) return short(Math.round(abs / 60), "min")
+  if (abs < 60 * 60 * 24) return short(Math.round(abs / 3600), "h")
   if (abs < 60 * 60 * 48) return "Yesterday"
   if (abs < 60 * 60 * 24 * 7) {
     return RELATIVE.format(Math.round(seconds / 86_400), "day")

@@ -47,6 +47,8 @@
   --p-ambient-1: #3a2160;
   --p-ambient-2: #1d2a5a;
   --p-ambient-3: #5a2a6e;
+  --p-promo-1: color-mix(in srgb, #f27a9b 35%, transparent);
+  --p-promo-2: color-mix(in srgb, #8e7cff 40%, transparent);
 
   --p-chart-1: #8e7cff;
   --p-chart-2: #5fd8e6;
@@ -97,6 +99,8 @@
   --p-ambient-1: #e2d5fb;
   --p-ambient-2: #d9e4fb;
   --p-ambient-3: #f3d9ef;
+  --p-promo-1: color-mix(in srgb, #f27a9b 22%, transparent);
+  --p-promo-2: color-mix(in srgb, #8e7cff 24%, transparent);
 
   --p-chart-1: #5b45e0;
   --p-chart-2: #0f7f92;
@@ -147,6 +151,8 @@
   --p-ambient-1: #1a1b1e;
   --p-ambient-2: #141517;
   --p-ambient-3: #202226;
+  --p-promo-1: rgb(255 255 255 / 0.05);
+  --p-promo-2: rgb(255 255 255 / 0.07);
 
   --p-chart-1: #a79bff;
   --p-chart-2: #6fdce8;
@@ -197,6 +203,8 @@
   --p-ambient-1: #e9ebef;
   --p-ambient-2: #f0f1f4;
   --p-ambient-3: #e4e6ea;
+  --p-promo-1: rgb(0 0 0 / 0.035);
+  --p-promo-2: rgb(0 0 0 / 0.05);
 
   --p-chart-1: #4e5bd8;
   --p-chart-2: #0f7f92;

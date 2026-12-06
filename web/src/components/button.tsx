@@ -1,6 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Loader2 } from "lucide-react"
+import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { Button as UiButton } from "@/components/ui/button"
 
@@ -66,10 +67,23 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       children,
       type,
+      asChild = false,
       ...props
     },
     ref
   ) {
+    if (asChild) {
+      // Slot needs exactly one child element; the loading spinner is skipped.
+      return (
+        <Slot.Root
+          className={cn(button({ variant, size }), className)}
+          aria-disabled={disabled || undefined}
+          {...props}
+        >
+          {children}
+        </Slot.Root>
+      )
+    }
     return (
       <UiButton
         ref={ref}
