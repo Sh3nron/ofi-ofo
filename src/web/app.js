@@ -365,12 +365,9 @@ function updateTunnelUI() {
   const status = state.tunnelStatus
   const url = state.mcpUrl
   setBadge($("#tunnel-badge"), status)
-  setBadge($("#topbar-tunnel-badge"), status)
   setBadge($("#settings-tunnel-badge"), status)
 
   const detail = tunnelDetailText(status)
-  const detailEl = $("#tunnel-detail")
-  if (detailEl) detailEl.textContent = detail
   const settingsDetailEl = $("#settings-tunnel-detail")
   if (settingsDetailEl) {
     settingsDetailEl.textContent =
@@ -383,12 +380,6 @@ function updateTunnelUI() {
         : "")
   }
 
-  const row = $("#tunnel-url-row")
-  const urlEl = $("#tunnel-url")
-  if (row && urlEl) {
-    row.hidden = !url
-    urlEl.textContent = url || ""
-  }
   const settingsRow = $("#settings-tunnel-url-row")
   const settingsUrlEl = $("#settings-tunnel-url")
   if (settingsRow && settingsUrlEl) {
@@ -403,8 +394,6 @@ function updateTunnelUI() {
   }
   const copyBtn = $("#copy-connect-url")
   if (copyBtn) copyBtn.disabled = false
-  const copyTunnelBtn = $("#copy-tunnel-url")
-  if (copyTunnelBtn) copyTunnelBtn.disabled = !url
   const copySettingsBtn = $("#copy-settings-tunnel-url")
   if (copySettingsBtn) copySettingsBtn.disabled = !url
 
@@ -413,9 +402,9 @@ function updateTunnelUI() {
     const tunnelOnline = status && status.state === "online"
     note.textContent = url
       ? tunnelOnline
-        ? "Your agent reaches this gateway at the URL above, through the tunnel."
-        : "Your agent reaches this gateway at the public URL configured in Settings. The tunnel is off, so this depends on your own reverse proxy."
-      : "The URL above works for any device on this LAN. Turn on OpenTunnel in Settings to connect from outside your network."
+        ? "Use this endpoint to reach your gateway from any network."
+        : "This endpoint uses the public URL you configured in Settings."
+      : "Use this endpoint on your local network. For remote access, enable OpenTunnel in Settings."
   }
 
   const stateName = status && status.state
@@ -505,7 +494,7 @@ async function renderOverview() {
     const toolsTotal = $("#stat-tools-total")
     if (toolsTotal) {
       toolsTotal.textContent =
-        totalTools !== undefined ? "of " + totalTools + " built-in tools" : ""
+        totalTools !== undefined ? "of " + totalTools + " built in" : ""
       toolsTotal.hidden = totalTools === undefined
     }
 
@@ -1862,42 +1851,6 @@ function currentRoute() {
   return SCREENS[raw] ? raw : "overview"
 }
 
-const mobileNavQuery = window.matchMedia("(max-width: 900px)")
-
-function updateMobileNav() {
-  const shell = $("#app-view")
-  const sidebar = $("#sidebar")
-  const scrim = $("#nav-scrim")
-  const btn = $("#menu-btn")
-  const mobile = mobileNavQuery.matches
-  if (!mobile && shell && shell.classList.contains("nav-open")) {
-    shell.classList.remove("nav-open")
-  }
-  const open = Boolean(shell && shell.classList.contains("nav-open")) && mobile
-  if (sidebar) {
-    sidebar.inert = mobile && !open
-    if (mobile) sidebar.setAttribute("aria-hidden", String(!open))
-    else sidebar.removeAttribute("aria-hidden")
-  }
-  if (scrim) scrim.hidden = !open
-  if (btn) btn.setAttribute("aria-expanded", String(open))
-}
-
-function setMobileNav(open, focusMenu) {
-  const shell = $("#app-view")
-  const mobile = mobileNavQuery.matches
-  if (shell) shell.classList.toggle("nav-open", Boolean(open) && mobile)
-  updateMobileNav()
-  if (!open && focusMenu) {
-    const btn = $("#menu-btn")
-    if (btn) btn.focus()
-  }
-}
-
-function closeMobileNav(focusMenu) {
-  setMobileNav(false, focusMenu)
-}
-
 function route() {
   const name = currentRoute()
   state.screen = name
@@ -1908,10 +1861,9 @@ function route() {
     if (link.dataset.nav === name) link.setAttribute("aria-current", "page")
     else link.removeAttribute("aria-current")
   }
-  $("#screen-title").textContent = SCREENS[name].title
   $("#screen-announcer").textContent = SCREENS[name].title
   document.title = SCREENS[name].title + " — OFI OFO"
-  closeMobileNav(false)
+  $("#account").open = false
   window.scrollTo(0, 0)
   const main = $("#main")
   if (main) main.focus({ preventScroll: true })
@@ -1969,7 +1921,6 @@ async function enterApp() {
   $("#boot").hidden = true
   $("#auth-view").hidden = true
   $("#app-view").hidden = false
-  updateMobileNav()
   connectEvents()
   // Fill counts/tunnel right away; the overview screen reuses this load.
   void loadOverview().catch(() => {})
@@ -2072,30 +2023,20 @@ function bindEvents() {
   $("#logout-btn").addEventListener("click", () => void doLogout())
   $("#logout-btn-settings").addEventListener("click", () => void doLogout())
 
-  $("#menu-btn").addEventListener("click", () => {
-    const shell = $("#app-view")
-    const opening = !shell.classList.contains("nav-open")
-    setMobileNav(opening)
-    if (opening && mobileNavQuery.matches) {
-      const first = $(".nav-link")
-      if (first) first.focus()
-    }
+  $("#skip-nav").addEventListener("click", (event) => {
+    event.preventDefault()
+    $("#main").focus()
   })
-  $("#nav-scrim").addEventListener("click", () => closeMobileNav(true))
-  $("#sidebar").addEventListener("click", (event) => {
-    if (event.target.closest && event.target.closest(".nav-link")) {
-      closeMobileNav(false)
-    }
+  const account = $("#account")
+  document.addEventListener("click", (event) => {
+    if (account.open && !account.contains(event.target)) account.open = false
   })
-  mobileNavQuery.addEventListener("change", updateMobileNav)
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      const shell = $("#app-view")
-      if (shell && shell.classList.contains("nav-open")) closeMobileNav(true)
-    }
+  account.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !account.open) return
+    account.open = false
+    account.querySelector("summary").focus()
   })
 
-  bindCopy("copy-tunnel-url", () => state.mcpUrl, "MCP URL copied.")
   bindCopy(
     "copy-connect-url",
     () => state.mcpUrl || state.lanMcpUrl || window.location.origin + "/mcp",

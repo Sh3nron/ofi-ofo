@@ -13,6 +13,7 @@
 
     <!-- ── Auth ─────────────────────────────────────────────────────── -->
     <div id="auth-view" class="auth-view" role="main" hidden>
+      <div class="auth-panel">
       <div class="auth-brand">
         <svg
           class="brand-mark"
@@ -42,7 +43,7 @@
           />
         </svg>
         <p class="auth-brand-name">OFI OFO</p>
-        <p class="auth-brand-sub">One foot in, one foot out.</p>
+        <p class="auth-brand-sub">Local gateway</p>
       </div>
 
       <section
@@ -124,7 +125,7 @@
         hidden
       >
         <h1 id="login-title">Sign in</h1>
-        <p class="muted">Sign in to manage this gateway.</p>
+        <p class="muted">Use your gateway administrator account.</p>
         <p id="login-error" class="form-error" role="alert" hidden></p>
         <form id="login-form" novalidate>
           <div class="field">
@@ -152,127 +153,47 @@
           </button>
         </form>
       </section>
+      </div>
     </div>
 
     <!-- ── App shell ────────────────────────────────────────────────── -->
     <div id="app-view" class="app-shell" hidden>
-      <aside class="sidebar" id="sidebar">
-        <div class="sidebar-brand">
-          <svg
-            class="brand-mark brand-mark-sm"
-            viewBox="0 0 64 64"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <rect
-              x="4"
-              y="4"
-              width="56"
-              height="56"
-              rx="14"
-              fill="#0f1e2e"
-              stroke="#35c4ab"
-              stroke-width="2"
-            />
-            <circle cx="20" cy="44" r="5" fill="#35c4ab" />
-            <circle cx="32" cy="20" r="5" fill="#35c4ab" />
-            <circle cx="44" cy="44" r="5" fill="#35c4ab" />
-            <path
-              d="M24 40 L28 25 M36 25 L40 40 M25 44 L39 44"
-              stroke="#35c4ab"
-              stroke-width="3"
-              stroke-linecap="round"
-              fill="none"
-            />
-          </svg>
-          <div>
-            <p class="sidebar-brand-name">OFI OFO</p>
-            <p class="sidebar-brand-sub">One foot in, one foot out.</p>
-          </div>
+      <a id="skip-nav" class="skip-nav" href="#main">Skip to content</a>
+      <header class="topbar">
+        <div class="topbar-brand">
+          <img class="brand-mark brand-mark-sm" src="favicon.svg" alt="" />
+          <span>OFI OFO</span>
         </div>
 
-        <nav aria-label="Primary">
+        <nav class="primary-nav" aria-label="Primary">
           <ul class="nav-list">
-            <li>
-              <a class="nav-link" data-nav="overview" href="#/overview"
-                >Overview</a
-              >
-            </li>
-            <li>
-              <a class="nav-link" data-nav="agents" href="#/agents">Agents</a>
-            </li>
-            <li>
-              <a class="nav-link" data-nav="devices" href="#/devices"
-                >Devices</a
-              >
-            </li>
-            <li>
-              <a class="nav-link" data-nav="tools" href="#/tools">Tools</a>
-            </li>
-            <li>
-              <a class="nav-link" data-nav="audit" href="#/audit">Audit</a>
-            </li>
-            <li>
-              <a class="nav-link" data-nav="settings" href="#/settings"
-                >Settings</a
-              >
-            </li>
+            <li><a class="nav-link" data-nav="overview" href="#/overview">Overview</a></li>
+            <li><a class="nav-link" data-nav="agents" href="#/agents">Agents</a></li>
+            <li><a class="nav-link" data-nav="devices" href="#/devices">Devices</a></li>
+            <li><a class="nav-link" data-nav="tools" href="#/tools">Tools</a></li>
+            <li><a class="nav-link" data-nav="audit" href="#/audit">Audit log</a></li>
+            <li><a class="nav-link" data-nav="settings" href="#/settings">Settings</a></li>
           </ul>
         </nav>
 
-        <div class="sidebar-foot">
-          <p class="signed-in">
-            Signed in as
-            <span id="session-username" class="username"></span>
-          </p>
-          <p class="conn-row">
-            <span class="conn-dot js-conn-dot" data-state="down"></span>
+        <div class="topbar-actions">
+          <div class="topbar-right conn-row">
+            <span class="conn-dot js-conn-dot" data-state="down" aria-hidden="true"></span>
             <span class="js-conn-label">Connecting…</span>
-          </p>
-          <button id="logout-btn" class="btn btn-ghost btn-block" type="button">
-            Log out
-          </button>
-        </div>
-      </aside>
-      <div id="nav-scrim" class="nav-scrim" aria-hidden="true" hidden></div>
-
-      <div class="main-col">
-        <header class="topbar">
-          <button
-            id="menu-btn"
-            class="btn btn-ghost menu-btn"
-            type="button"
-            aria-expanded="false"
-            aria-controls="sidebar"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              class="icon"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                d="M4 7h16M4 12h16M4 17h16"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                fill="none"
-              />
-            </svg>
-            Menu
-          </button>
-          <p id="screen-title" class="topbar-title">Overview</p>
-          <div class="topbar-right">
-            <span id="topbar-tunnel-badge" class="badge badge-muted"
-              >Tunnel…</span
-            >
-            <span
-              class="conn-dot js-conn-dot"
-              data-state="down"
-              title="Live updates"
-            ></span>
           </div>
-        </header>
+          <details id="account" class="account">
+            <summary class="btn account-trigger" title="Account">
+              <svg class="icon" aria-hidden="true"><use href="/icons.svg#account" /></svg>
+              <span class="sr-only">Account</span>
+            </summary>
+            <div class="account-panel card">
+              <p class="muted">Signed in as</p>
+              <p id="session-username" class="username"></p>
+              <button id="logout-btn" class="btn btn-block" type="button">Log out</button>
+            </div>
+          </details>
+        </div>
+      </header>
 
         <main id="main" class="main" tabindex="-1">
           <p id="screen-announcer" class="sr-only" aria-live="polite"></p>
@@ -292,79 +213,67 @@
             <div id="overview-loading" class="loading" role="status">
               Loading…
             </div>
-            <div id="overview-body" class="screen-stack" hidden>
-              <div class="grid-stats">
-                <div class="card stat-card">
-                  <p class="stat-label">Agent keys</p>
-                  <p id="stat-keys" class="stat-value">—</p>
+            <div id="overview-body" class="overview-grid" hidden>
+              <section class="card overview-resources" aria-labelledby="resources-title">
+                <h2 id="resources-title">Gateway resources</h2>
+                <div class="resource-list">
+                  <a class="resource" href="#/agents">
+                    <span class="resource-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#key" /></svg></span>
+                    <span class="resource-label">Agent keys</span>
+                    <strong id="stat-keys" class="resource-value">—</strong>
+                    <svg class="icon resource-chevron" aria-hidden="true"><use href="/icons.svg#chevron" /></svg>
+                  </a>
+                  <a class="resource" href="#/devices">
+                    <span class="resource-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#devices" /></svg></span>
+                    <span class="resource-label">Devices</span>
+                    <strong id="stat-devices" class="resource-value">—</strong>
+                    <svg class="icon resource-chevron" aria-hidden="true"><use href="/icons.svg#chevron" /></svg>
+                  </a>
+                  <a class="resource" href="#/tools">
+                    <span class="resource-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#tools" /></svg></span>
+                    <span class="resource-label">Tools</span>
+                    <span class="resource-count">
+                      <strong id="stat-tools" class="resource-value">—</strong>
+                      <small id="stat-tools-total" hidden></small>
+                    </span>
+                    <svg class="icon resource-chevron" aria-hidden="true"><use href="/icons.svg#chevron" /></svg>
+                  </a>
                 </div>
-                <div class="card stat-card">
-                  <p class="stat-label">Devices</p>
-                  <p id="stat-devices" class="stat-value">—</p>
-                </div>
-                <div class="card stat-card">
-                  <p class="stat-label">Tools available</p>
-                  <p id="stat-tools" class="stat-value">—</p>
-                  <p id="stat-tools-total" class="stat-sub" hidden></p>
-                </div>
-              </div>
+              </section>
 
-              <section class="card" aria-labelledby="tunnel-title">
+              <section class="card connection-panel" aria-labelledby="connect-title">
                 <div class="card-head">
-                  <h2 id="tunnel-title">Tunnel</h2>
-                  <span id="tunnel-badge" class="badge badge-muted">…</span>
+                  <h2 id="connect-title">Connect an agent</h2>
+                  <span id="tunnel-badge" class="badge badge-muted">Tunnel…</span>
                 </div>
-                <div id="tunnel-url-row" class="url-row" hidden>
-                  <code id="tunnel-url" class="mono url-text"></code>
-                  <button
-                    id="copy-tunnel-url"
-                    class="btn btn-small"
-                    type="button"
-                  >
+                <p id="connect-note" class="muted"></p>
+                <div class="connection-address">
+                  <div>
+                    <p class="endpoint-label">MCP endpoint</p>
+                    <code id="connect-mcp-url" class="mono"></code>
+                  </div>
+                  <button id="copy-connect-url" class="btn btn-primary" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="/icons.svg#copy" /></svg>
                     Copy URL
                   </button>
                 </div>
-                <p id="tunnel-detail" class="muted"></p>
+                <details class="connection-guide">
+                  <summary>Connection instructions</summary>
+                  <ol class="steps">
+                    <li><a href="#/agents">Create an agent key</a> with access to the tools you need.</li>
+                    <li>In Alia, open <strong>Settings → Integrations → Add connection</strong>. In another MCP client, add a server.</li>
+                    <li>Paste the endpoint above. Set the <code class="mono">Authorization</code> header to <code class="mono">Bearer &lt;key&gt;</code>.</li>
+                  </ol>
+                </details>
               </section>
 
-              <section class="card" aria-labelledby="connect-title">
-                <h2 id="connect-title">Connect an agent</h2>
-                <ol class="steps">
-                  <li>
-                    In Alia (or any MCP client), open
-                    <strong>Settings → Integrations</strong> and choose
-                    <strong>Add connection</strong>.
-                  </li>
-                  <li>
-                    Paste the MCP URL:
-                    <span class="inline-url">
-                      <code id="connect-mcp-url" class="mono"></code>
-                      <button
-                        id="copy-connect-url"
-                        class="btn btn-small"
-                        type="button"
-                      >
-                        Copy
-                      </button>
-                    </span>
-                  </li>
-                  <li>
-                    Add a header named
-                    <code class="mono">Authorization</code> with the value
-                    <code class="mono">Bearer &lt;key&gt;</code>.
-                    <a href="#/agents">Create a key</a> first if you have not.
-                  </li>
-                </ol>
-                <p id="connect-note" class="muted connect-note"></p>
-              </section>
-
-              <section class="card" aria-labelledby="recent-title">
+              <section class="card overview-activity" aria-labelledby="recent-title">
                 <div class="card-head">
                   <h2 id="recent-title">Recent activity</h2>
                   <a href="#/audit">View audit log</a>
                 </div>
                 <div
-                  class="table-wrap"
+                  class="table-wrap activity-table"
                   tabindex="0"
                   role="region"
                   aria-label="Recent activity table"
@@ -406,7 +315,7 @@
             <div id="agents-loading" class="loading" role="status">
               Loading…
             </div>
-            <div id="agents-body" class="screen-stack" hidden>
+            <div id="agents-body" class="agents-grid" hidden>
               <section class="card" aria-labelledby="create-key-title">
                 <h2 id="create-key-title">Create key</h2>
                 <form id="key-create-form" novalidate>
@@ -459,12 +368,12 @@
               </section>
 
               <section class="card" aria-labelledby="keys-title">
-                <h2 id="keys-title">Keys</h2>
+                <h2 id="keys-title">Agent keys</h2>
                 <div
                   class="table-wrap"
                   tabindex="0"
                   role="region"
-                  aria-label="Agent keys"
+                  aria-label="Agent key table"
                 >
                   <table class="table">
                     <thead>
@@ -481,7 +390,7 @@
                   </table>
                 </div>
                 <p id="keys-empty" class="muted" hidden>
-                  No keys yet. Create one above, then give the token to the
+                  No keys yet. Create one, then give the token to the
                   agent or script that needs it.
                 </p>
               </section>
@@ -714,8 +623,9 @@
               <section class="card" aria-labelledby="tools-list-title">
                 <h2 id="tools-list-title" class="sr-only">Available tools</h2>
                 <div class="list-toolbar">
-                  <div class="field grow">
+                  <div class="field grow search-field">
                     <label for="tools-filter" class="sr-only">Filter tools</label>
+                    <svg class="icon" aria-hidden="true"><use href="/icons.svg#search" /></svg>
                     <input
                       id="tools-filter"
                       type="search"
@@ -848,7 +758,7 @@
               <div>
                 <h1 id="settings-title">Settings</h1>
                 <p class="muted">
-                  Listeners, tunnel and logging for this gateway.
+                  Manage connections, access, and your administrator account.
                 </p>
               </div>
             </div>
@@ -1145,7 +1055,6 @@
             </div>
           </section>
         </main>
-      </div>
     </div>
 
     <!-- ── Dialogs ──────────────────────────────────────────────────── -->

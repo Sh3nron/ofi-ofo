@@ -81,4 +81,5 @@ in [Remote desktop](remote-desktop.md#mcp-tools). SSH tools (`ssh_read`,
 - [Contributing guide](../CONTRIBUTING.md) — development setup, repository
   map, tests, CI, and pull-request expectations.
 - [Code of Conduct](../CODE_OF_CONDUCT.md)
+- [Web UI credits](web-ui-credits.md)
 - [License](../LICENSE) (MIT)
