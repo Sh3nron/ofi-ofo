@@ -28,7 +28,8 @@ The dashboard is at <http://127.0.0.1:7420/>. If a gateway is already running, s
 | [`src/devices.ts`](src/devices.ts), [`src/exec.ts`](src/exec.ts) | Device access, ADB scan cache, and bounded subprocess execution |
 | [`src/home/`](src/home/) | Named home targets, scoped adapters, and per-tool implementations |
 | [`src/audit.ts`](src/audit.ts) | Bounded audit history and on-disk rotation |
-| [`src/web/`](src/web/) | Dashboard HTML, CSS, and browser JavaScript |
+| [`web/`](web/) | React dashboard sources (Vite, Tailwind, shadcn/ui) |
+| [`src/web/`](src/web/) | Built dashboard output, committed and served by the gateway |
 | [`install/`](install/) | Docker and Proxmox installers |
 
 Runtime imports use explicit `.ts` extensions and `import type` for type-only imports. Node executes these files directly, so use TypeScript syntax that Node can erase. Tests live beside the code they cover, with end-to-end HTTP/MCP coverage in [`src/integration.test.ts`](src/integration.test.ts).
@@ -38,14 +39,67 @@ Use `snapshot()` when a response needs a consistent view of several sections.
 Keep tool permissions and call recording in the shared execution path so a
 transport change doesn't change what a key can see or do.
 
+## Develop the dashboard
+
+The dashboard is a React 19 + TypeScript app in [`web/`](web/), built with Vite
+and Tailwind CSS 4. Its build output is committed to [`src/web/`](src/web/)
+because systemd and Docker installs run from source with
+`npm ci --omit=dev` and no build step. Never edit files in `src/web/` by hand.
+
+```sh
+npm run web:install   # npm ci --prefix web
+npm run web:dev       # Vite dev server with HMR
+```
+
+The dev server proxies `/api`, `/mcp` and `/v1` to a gateway. Run one against a
+throwaway data directory, on ports that do not collide with your real gateway:
+
+```sh
+export OFIOFO_DATA_DIR="$(mktemp -d)"
+export OFIOFO_TUNNEL=0
+OFIOFO_BIND=127.0.0.1 OFIOFO_PORT=7499 node src/main.ts serve
+OFO_GATEWAY_PORT=7499 OFO_VITE_PORT=5173 npm run web:dev
+```
+
+Open the Vite URL (default <http://127.0.0.1:5173/>). The session cookie is
+`SameSite=Strict`, which still works through the proxy because the browser sees
+one origin. Print the first-run token with
+`OFIOFO_DATA_DIR="$OFIOFO_DATA_DIR" node src/main.ts setup-token`.
+
+Dashboard code follows one design system:
+
+- Colors, spacing, type, radii, shadows and motion come from semantic CSS
+  tokens in `web/src/styles/` (`--surface`, `--ink`, `--accent`, `--chart-1…6`).
+  Themes swap primitives; feature code must not use raw hex/rgb/hsl values,
+  arbitrary Tailwind color values, or inline visual styles.
+- Reusable components live in `web/src/components/` (shadcn primitives in
+  `components/ui/`, chart wrappers in `components/charts/`). Add a variant to a
+  shared component instead of overriding it in a feature.
+- `npm run web:check` runs the TypeScript check and
+  `npm --prefix web run lint:design`, which fails on raw colors or inline
+  visual styles in `web/src/features/`.
+
+Before committing a UI change, rebuild and commit the output:
+
+```sh
+npm run web:build       # writes src/web (hashed assets, index.html, theme-init.js, favicon)
+npm run check:web-build # builds into a temp dir and compares it with src/web
+```
+
+`check:web-build` fails with `src/web is stale: run npm run web:build` when the
+committed build does not match the sources. Vite output is deterministic, so a
+fresh checkout reproduces it byte for byte. `npm run check` stays server-only
+and works without web dependencies; use `npm run check:all` to run the root
+checks, the web check and the stale-build check together.
+
 ## Before opening a pull request
 
-- Run `npm run check`. Use `npm test -- src/path/to/file.test.ts` to iterate on one test file.
+- Run `npm run check`. Use `npm test -- src/path/to/file.test.ts` to iterate on one test file. If you changed the dashboard, run `npm run check:all` (or at least `npm run web:check` and `npm run check:web-build`) and commit the rebuilt `src/web/`.
 - If you change an installer, run `shellcheck install/*.sh .github/scripts/smoke-systemd.sh`. CI checks Bash syntax and runs ShellCheck.
 - If you change deployment files, run `docker compose config --quiet` and smoke-test the image on a Linux Docker host. Use a fresh Compose project or volume to avoid changing an existing installation.
 - Include a short description of the behavior change and how you verified it. Remove setup tokens, bearer keys, device addresses, and other sensitive data from logs and screenshots.
 
-CI runs on pull requests, pushes to `main`, and manual dispatches. It checks the advertised Node release lines, runs the gateway CLI and the browser companion entry points, and tests the browser and Python desktop companions using fixtures. It also checks Docker Compose and the systemd guest installer. Both deployment checks bind the dashboard to loopback and disable OpenTunnel.
+CI runs on pull requests, pushes to `main`, and manual dispatches. It checks the advertised Node release lines, runs the gateway CLI and the browser companion entry points, and tests the browser and Python desktop companions using fixtures. A separate dashboard job installs `web/` dependencies from its lockfile, typechecks and design-lints the sources, builds into a temp directory and fails if the committed `src/web/` differs (then builds in place to prove the documented command works). CI also checks Docker Compose and the systemd guest installer. Both deployment checks bind the dashboard to loopback and disable OpenTunnel.
 
 The systemd smoke test installs and reinstalls on a disposable GitHub-hosted Ubuntu 24.04 VM. On pushes to `main` and manual runs, it downloads the raw installer and source archive at the workflow commit. Pull requests and forks use the installer and a Git archive from the checked-out commit instead. To reproduce that path on a **fresh, disposable Debian or Ubuntu systemd VM**, from the checkout run:
 

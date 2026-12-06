@@ -22,10 +22,14 @@
     "dev": "node --watch src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "check:syntax": "node --check bin/ofi-ofo.mjs && node --check src/web/app.js && bash -c 'for script in install/*.sh; do bash -n \"$script\" || exit 1; done'",
+    "check:syntax": "node --check bin/ofi-ofo.mjs && node --check web/public/theme-init.js && bash -c 'for script in install/*.sh; do bash -n \"$script\" || exit 1; done'",
     "check": "npm run check:syntax && npm run typecheck && npm test",
+    "check:all": "npm run check && npm run web:check && npm run check:web-build",
+    "check:web-build": "node scripts/check-web-build.mjs",
     "web:dev": "npm --prefix web run dev",
+    "web:install": "npm ci --prefix web",
     "web:build": "npm --prefix web run build",
+    "web:check": "npm --prefix web run typecheck && npm --prefix web run lint:design",
     "web:typecheck": "npm --prefix web run typecheck"
   },
   "dependencies": {

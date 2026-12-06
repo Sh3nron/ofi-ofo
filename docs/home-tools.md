@@ -8,11 +8,12 @@ entity IDs, filesystem paths, or device credentials to these tools.
 
 1. Pair Home Assistant or an Android phone in **Devices**. For a printer,
    find its IPP queue URL. For a NAS, mount the folder on the gateway first.
-2. Create an agent key under **Agents**. A `viewer` key can read; an
-   `operator` key can also run writes allowed by the key.
-3. Open **Settings → Home access** and add targets and grants. The editor shows
-   active key IDs and paired Android device IDs. Use a key's ID, not its bearer
-   token. Reload the saved configuration after adding a key or pairing a device.
+2. Create an agent under **Agents**. **Can view** (`viewer`) can read;
+   **Can control** (`operator`) can also run writes allowed by the agent.
+3. Open **Settings › Advanced › Home access** and add targets and grants. The
+   editor shows active key IDs and paired Android device IDs. Use a key's ID,
+   not its bearer token. Reload the saved configuration after adding a key or
+   pairing a device.
 
 The configuration is opt-in. A tool must be enabled, allowed by the key's
 ordinary tool scope and role, and granted for the target. An existing key

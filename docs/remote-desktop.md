@@ -26,9 +26,9 @@ Accessibility reads are Linux X11 only; see [verification coverage](#verificatio
 
 ## Pair and grant access
 
-1. On the **LAN dashboard**, open **Settings → Remote desktops**. Enter a workstation name and create a pairing code. The code expires after five minutes and can be used once.
+1. On the **LAN dashboard**, open **Devices → Add device → Remote desktop**. Enter a workstation name and create a pairing code. The code expires after five minutes and can be used once.
 2. On the workstation, run `python desktop.py pair https://YOUR-OPENTUNNEL-HOST` and paste the code into the prompt. Use the OpenTunnel HTTPS origin shown by OFI, without `/mcp`. The companion validates the HTTPS certificate and hostname and does not follow redirects. Pairing does not start a share.
-3. In **Settings → Home access**, add a `remote_desktop` target and grant its tools to a specific agent key. Use the paired ID reported by the companion or in **Remote desktops**. Use the key's `key_…` ID, not its secret `ofo_…` bearer. A view share can start with `desktop_snapshot` or `desktop_read_controls`; a control share requires `desktop_snapshot`. The two read grants are independent. Granting controls alone does not allow screenshots. Add only the input grants the agent needs; a viewer key cannot send input.
+3. In **Settings › Advanced › Home access**, add a `remote_desktop` target and grant its tools to a specific agent key. Use the paired ID reported by the companion or in the device's detail page. Use the key's `key_…` ID, not its secret `ofo_…` bearer. A view share can start with `desktop_snapshot` or `desktop_read_controls`; a control share requires `desktop_snapshot`. The two read grants are independent. Granting controls alone does not allow screenshots. Add only the input grants the agent needs; a viewer key cannot send input.
 
 For example, merge this into the existing Home access JSON:
 

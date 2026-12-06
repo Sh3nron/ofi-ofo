@@ -28,7 +28,7 @@ URL:    https://<route>.<tunnel-id>.opentunnel.xyz/mcp
 Header: Authorization: Bearer ofo_<keyId>.<secret>
 ```
 
-The exact URL is shown in the dashboard's tunnel section after sign-in.
+The exact URL is shown in **Settings › Remote access** after sign-in.
 Per-bot approvals stay in Alia, on top of the gateway key's own scope.
 
 ## How it works, and where the trust boundary is
@@ -298,8 +298,8 @@ Then, in the dashboard:
    Copy the `ofo_…` token immediately: it is shown **once** and only its
    scrypt hash is stored.
 3. **Connect a client.** On the LAN, use `http://<host>:7420/mcp`; for a
-   cloud client, copy the HTTPS MCP URL from the dashboard's tunnel
-   section. It looks like
+   cloud client, copy the HTTPS MCP URL from **Settings › Remote access**.
+   It looks like
    `https://ofi-ofo.<tunnel-id>.opentunnel.xyz/mcp`.
 
 ## Connecting an MCP client
@@ -308,7 +308,7 @@ Any MCP client that supports **Streamable HTTP** with custom headers can use
 the gateway. A client's config needs two fields:
 
 - **URL:** `http://<host>:7420/mcp` on the LAN, or the HTTPS `/mcp` URL from
-  the dashboard's tunnel section;
+  **Settings › Remote access**;
 - **Header:** `Authorization: Bearer ofo_<keyId>.<secret>` — the full token
   from the gateway, including the `ofo_` prefix and the dot.
 
@@ -420,7 +420,8 @@ dashboard. Tool results are capped at 256 KiB.
 
 1. On the phone: **Settings → System → Developer options → Wireless
    debugging** → on. Keep the phone on the same LAN/Wi-Fi as the gateway.
-2. In the dashboard's ADB section, start pairing and enter:
+2. In **Devices**, choose **Add device → Android phone or TV** and start
+   pairing. Enter:
    - the **pairing port** and the **6-digit code** shown in the phone's
      *Pair device with pairing code* dialog — these are used once to pair;
    - the **connect port** shown on the main Wireless debugging screen —
@@ -442,7 +443,8 @@ where the phone simply reaches the host's LAN address.
 ### Home Assistant
 
 In Home Assistant: **Profile → Security → Long-lived access tokens → Create
-token**. In the gateway dashboard, enter the Home Assistant URL
+token**. In the gateway dashboard, choose **Devices → Add device → Home
+Assistant**, enter the Home Assistant URL
 (`http://homeassistant.local:8123` or the host's LAN IP) and paste the token.
 The token is stored only in the gateway's data file and is never returned by
 the API or shown again — if you lose it, mint a new one in Home Assistant
@@ -458,6 +460,10 @@ Three kinds of caller exist, narrowest first:
   within its allowlist. This is the usual choice for the key Alia uses.
 - **Admin session** — the dashboard login (username + password). Full
   access, including key and device management.
+
+In the dashboard each key is an **Agent**; its role is shown as **Can view**
+(`viewer`) or **Can control** (`operator`), and its allowlist and target
+grants live under that agent's **Access**.
 
 Each key carries a **tool allowlist**: either `*` (every enabled tool) or an
 explicit list of tool names. Prefer scoped keys: give Alia only the tools
@@ -524,7 +530,7 @@ discards keys, devices, and the tunnel identity.
 
 ### Tunnel shows offline / error
 
-Open the dashboard's tunnel section (or `journalctl -u ofi-ofo` /
+Open **Settings › Remote access** (or `journalctl -u ofi-ofo` /
 `docker compose logs`) and look for the tunnel error:
 
 - **No outbound internet/DNS from the gateway host** — the tunnel cannot

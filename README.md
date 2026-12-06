@@ -75,6 +75,36 @@ read room state and recent changes, run scenes, capture stills, control
 playback, announce a message, submit a print job, or find a document on an
 approved NAS mount.
 
+## Dashboard
+
+The dashboard is a React app served by the gateway at
+`http://<gateway-ip>:7420/`. It has six areas:
+
+- **Overview** — gateway health, agent/device/tool counts, the MCP endpoint,
+  tunnel status and recent activity.
+- **Agents** — create an agent, then open it to change Access, copy its key or
+  revoke it.
+- **Devices** — paired phones, Home Assistant and other targets; open one to
+  pair, test or change per-device grants.
+- **Requests** — pending device actions, collected by the bell in the top bar.
+- **Activity** — the audit log, with filters and export.
+- **Settings** — General (address, Appearance), Remote access (the tunnel and
+  public MCP URL), Tools, Account (password and signed-in sessions) and
+  Advanced (Home access, SSH access, raw JSON).
+
+**Agents and Access.** An Agent is one MCP client identity with its own
+`ofo_…` key, shown once when it is created. Its Access has two levels:
+**Can view** (read-only tools) and **Can control** (read and write). Within
+that level, each tool can be switched off, and per-target grants decide which
+devices, rooms, servers or workspaces the agent may touch. Revoking the key
+ends its access immediately; roles and grants never widen it later.
+
+**Themes.** Violet (the default) and Neutral, each with light and dark
+variants. Light or dark follows the operating system; choose the palette under
+**Settings › General › Appearance** and this browser remembers it. Reduced
+motion, reduced transparency and increased contrast preferences are honored in
+both palettes.
+
 ## Install
 
 Pick the path that matches the machine you want to run it on. The public
@@ -134,7 +164,7 @@ other LAN features need the host's network. State lives in the fixed
 of the install directory. When supplied, `OFIOFO_TUNNEL` and `OFIOFO_BIND`
 are saved to `/opt/ofi-ofo/.env` (mode 0644) for Compose and kept on updates;
 the dashboard port remains 7420. To turn the tunnel off
-after the fact, use **Settings → Tunnel** in the dashboard.
+after the fact, use **Settings › Remote access** in the dashboard.
 
 Prefer to run Compose yourself?
 
@@ -188,16 +218,16 @@ including where each install keeps its data.
 
 1. **Claim the dashboard.** Open `http://<gateway-ip>:7420/`, paste the setup
    token, and choose an admin username and password (10–200 characters).
-2. **Create a narrow key.** Go to **Agents → Create key**, name it
-   `My agent`, choose **Viewer**, untick **All tools**, select only
-   `system_info`, and copy the `ofo_…` token when it appears. It is shown
+2. **Create a narrow agent.** Go to **Agents → New Agent**, name it
+   `My agent`, choose **Can view**, turn tools off, select only
+   `system_info`, and copy the `ofo_…` key when it appears. It is shown
    once.
 3. **Add the MCP server.** In your client, add a **Streamable HTTP** server:
    - URL: `http://<gateway-ip>:7420/mcp`
    - Header: `Authorization: Bearer ofo_<keyId>.<secret>`
 
-   For a cloud client, use the HTTPS MCP URL from the dashboard's **Tunnel**
-   section instead.
+   For a cloud client, use the HTTPS MCP URL from **Settings › Remote
+   access** instead.
 4. **Ask for a tool.** Call `system_info`, or check the key against REST from
    the gateway host:
 
@@ -210,7 +240,7 @@ including where each install keeps its data.
 
 The key sees only the tools in its allowlist. `viewer` keys can call read
 tools; `operator` keys can also call write tools. Home and workstation tools
-need a second, per-target grant in **Settings → Home access**. See
+need a second, per-target grant in **Settings › Advanced**. See
 [keys and roles](docs/operations.md#keys-and-roles) and
 [connecting an MCP client](docs/operations.md#connecting-an-mcp-client).
 
@@ -259,13 +289,20 @@ can.
 nvm use            # optional; .nvmrc selects Node 26
 npm ci
 npm run check      # JavaScript and Bash syntax, TypeScript checks, tests
+
+# Dashboard sources (only needed to change the UI; the built files are committed)
+npm run web:install
+npm run web:check        # TypeScript + design-system lint
+npm run web:build        # writes src/web, which the gateway serves
+npm run check:all        # root check, web check, and stale-build check
 ```
 
-Node runs the TypeScript directly, so there is no compile step. Start with
-[`src/app.ts`](src/app.ts) for gateway wiring, [`src/tools/`](src/tools/)
-for device integrations, or [`src/web/`](src/web/) for the dashboard. The
-[contributor guide](CONTRIBUTING.md) covers isolated development, CI, and
-where to make changes.
+Node runs the TypeScript directly, so there is no compile step for the
+gateway. Start with [`src/app.ts`](src/app.ts) for gateway wiring,
+[`src/tools/`](src/tools/) for device integrations, or [`web/`](web/) for the
+React dashboard sources (`src/web/` is its committed build output). The
+[contributor guide](CONTRIBUTING.md) covers isolated development, the Vite dev
+proxy, CI, and where to make changes.
 
 ## Contributing and security
 

@@ -30,9 +30,10 @@ require an owner session.
    server-side command allowlist provides another boundary. Make sure
    account-writable files and environment cannot replace or influence approved
    executables. The account's login shell must support POSIX quoting.
-3. In **Settings → SSH access**, save the server, the login, its fixed actions,
-   and agent grants. Use the key IDs shown under the editor. Create or update
-   each agent key in **Agents** with the necessary `ssh_*` tool permissions.
+3. In **Settings › Advanced › SSH access**, save the server, the login, its
+   fixed actions, and agent grants. Use the key IDs shown under the editor.
+   Create or update each agent in **Agents** with the necessary `ssh_*` tool
+   permissions.
    Even an “All tools” key needs an exact SSH grant.
 4. Select the saved login profile and use **Import or rotate key** to upload
    the private key file from the local dashboard or a trusted private HTTPS

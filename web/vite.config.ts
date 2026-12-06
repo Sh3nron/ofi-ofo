@@ -35,11 +35,13 @@ export default defineConfig({
     },
   },
   build: {
-    // Production output is served by src/http/static.ts. Phase C removes the
-    // old vanilla files; until then emptyOutDir stays false so this build does
-    // not delete them.
-    outDir: "../src/web",
-    emptyOutDir: false,
+    // Production output is served by src/http/static.ts and committed, because
+    // installers and Docker run from source with `npm ci --omit=dev` and no
+    // build step. emptyOutDir clears stale hashed assets on every build;
+    // src/web contains build output only, so nothing else can be removed.
+    // OFO_WEB_OUT_DIR lets `npm run check:web-build` build into a temp dir.
+    outDir: process.env.OFO_WEB_OUT_DIR ?? "../src/web",
+    emptyOutDir: true,
     sourcemap: false,
   },
 })

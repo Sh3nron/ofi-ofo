@@ -1,32 +1,28 @@
-# React + TypeScript + Vite
+# OFI OFO dashboard
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite + Tailwind CSS 4 dashboard, served by the gateway
+from `../src/web/` (the committed build output).
 
-Currently, two official plugins are available:
+The root [contributor guide](../CONTRIBUTING.md#develop-the-dashboard) covers
+the full workflow. From the repository root:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm run web:install   # npm ci --prefix web
+npm run web:check     # typecheck + design-system lint
+npm run web:build     # writes ../src/web, which the gateway serves
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Inside this directory, the same steps are `npm run dev`, `npm run typecheck`,
+`npm run lint:design` and `npm run build`. For live development, start a
+throwaway gateway and point the Vite dev proxy at it from the repository root:
+
+```sh
+OFO_GATEWAY_PORT=7499 OFO_VITE_PORT=5173 npm run web:dev
+```
+
+Design rules: use the semantic tokens in `src/styles/` and the shared
+components in `src/components/`; feature code in `src/features/` must not use
+raw colors, arbitrary Tailwind color values, or inline visual styles. The
+`lint:design` script enforces this. `npm run web:build` must be run (and the
+resulting `src/web/` committed) after any UI change; CI rebuilds into a temp
+directory and fails if the committed output is stale.

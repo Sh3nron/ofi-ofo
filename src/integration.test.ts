@@ -129,8 +129,14 @@ describe("local gateway over HTTP", () => {
 
   it("serves only key routes and health through the tunnel listener", async () => {
     const tunnel = running.tunnelUrl
-    for (const path of ["/", "/app.js", "/some/deep-link"]) {
-      expect((await fetch(tunnel + path)).status).toBe(404)
+    for (const path of [
+      "/",
+      "/app.js",
+      "/theme-init.js",
+      "/assets/index.js",
+      "/some/deep-link",
+    ]) {
+      expect((await fetch(tunnel + path)).status, path).toBe(404)
     }
     const setup = await fetch(`${tunnel}/api/setup`)
     expect(setup.status).toBe(404)
@@ -251,6 +257,67 @@ describe("local gateway over HTTP", () => {
     const deepLink = await fetch(running.mainUrl + "/settings/home-access")
     expect(deepLink.status).toBe(200)
     expect(deepLink.headers.get("content-type")).toContain("text/html")
+  })
+
+  it("serves the built React dashboard, its assets and a strict CSP", async () => {
+    // Keep this in lockstep with src/http/static.ts. The app has no inline
+    // scripts and no external fonts, images or requests; style-src allows
+    // inline style attributes because Radix and Motion position their layers
+    // through style="" (React writes the same attribute).
+    const CSP =
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+    for (const path of ["/", "/agents/key_x", "/setup"]) {
+      const response = await fetch(running.mainUrl + path)
+      const html = await response.text()
+      expect(response.status, path).toBe(200)
+      expect(response.headers.get("content-type"), path).toContain("text/html")
+      expect(response.headers.get("content-security-policy"), path).toBe(CSP)
+      expect(response.headers.get("cache-control"), path).toBe("no-store")
+      expect(html, path).toContain('<div id="root"></div>')
+      expect(html, path).not.toContain("app.js")
+    }
+
+    const index = await (await fetch(running.mainUrl + "/")).text()
+    const asset = index.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+    expect(asset).toBeTruthy()
+    const script = await fetch(running.mainUrl + String(asset))
+    expect(script.status).toBe(200)
+    expect(script.headers.get("content-type")).toBe(
+      "text/javascript; charset=utf-8"
+    )
+    expect(script.headers.get("cache-control")).toBe(
+      "public, max-age=31536000, immutable"
+    )
+    expect(script.headers.get("x-content-type-options")).toBe("nosniff")
+    expect((await script.text()).length).toBeGreaterThan(1000)
+
+    const css = index.match(/href="(\/assets\/[^"]+\.css)"/)?.[1]
+    expect(css).toBeTruthy()
+    const styles = await fetch(running.mainUrl + String(css))
+    expect(styles.status).toBe(200)
+    expect(styles.headers.get("content-type")).toBe("text/css; charset=utf-8")
+    expect(styles.headers.get("cache-control")).toBe(
+      "public, max-age=31536000, immutable"
+    )
+
+    const theme = await fetch(running.mainUrl + "/theme-init.js")
+    expect(theme.status).toBe(200)
+    expect(theme.headers.get("content-type")).toBe(
+      "text/javascript; charset=utf-8"
+    )
+    expect(theme.headers.get("cache-control")).toBe("no-cache")
+
+    // A stale hash (or any missing asset) is a 404, never the SPA HTML: an
+    // old page must fail loudly instead of booting against deleted chunks.
+    for (const path of ["/assets/x.js", "/assets/index-00000000.js", "/app.js"]) {
+      const missing = await fetch(running.mainUrl + path)
+      expect(missing.status, path).toBe(404)
+      expect(missing.headers.get("content-type"), path).toBe(
+        "application/json; charset=utf-8"
+      )
+      expect(await missing.json()).toEqual({ error: "Not found" })
+    }
   })
 
   it("answers HEAD from the GET route with headers and no body", async () => {
