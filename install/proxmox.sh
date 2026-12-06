@@ -658,9 +658,9 @@ install_inside_container() {
   printf '\nNext steps:\n'
   printf '  1. Open http://%s:7420/ and enter the setup token above to create the\n' "$ct_ip"
   printf '     gateway admin username and password.\n'
-  printf '  2. In the dashboard, create an agent key named "My agent" and copy the\n'
-  printf '     ofo_... token (it is shown only once).\n'
-  printf '  3. Copy the MCP URL shown in the dashboard tunnel section\n'
+  printf '  2. Follow "Get set up" on the Overview: add a device, then create an\n'
+  printf '     agent. The New Agent sheet shows its ofo_... key once (copy it).\n'
+  printf '  3. Copy the MCP URL from the same sheet, or from Settings > Remote access\n'
   printf '     (https://<route>.<tunnel-id>.opentunnel.xyz/mcp).\n'
   printf '  4. In Alia (or any MCP client), go to Settings -> Integrations -> Add connection,\n'
   printf '     paste that URL, and add the header:\n'
