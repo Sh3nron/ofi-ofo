@@ -9,6 +9,9 @@ import { execFile } from "./exec.ts"
 import type { HomeTarget } from "./home/contract.ts"
 import { tool as localPickFileTool } from "./home/local-pick-file.ts"
 import { createHomeEventStore } from "./home/event-history.ts"
+import { LOCAL_VIDEO_MAX_INPUT_BYTES } from "./home/local-video-clip.ts"
+import { TRANSCRIBE_MAX_RECORDING_BYTES } from "./home/local-transcribe-recording.ts"
+import { WORKSPACE_MAX_OPEN_BYTES } from "./home/workspace.ts"
 import {
   createWorkspaceService,
   type WorkspaceApprovalInfo,
@@ -128,6 +131,14 @@ export function createApp(options: AppOptions = {}): App {
       rootDir: options.workspaceDir ?? join(dirname(store.path), "workspace"),
       getTargets: () => store.read("home").targets,
       authorizeApproval: (info) => workspaceApprovalAllowed(store, info),
+      // Each tool passes its own input cap to `workspace.open`; this is the
+      // service-wide ceiling, set to the largest cap any tool requests so a
+      // video clip source is not rejected by the default 16 MiB artifact size.
+      maxOpenBytes: Math.max(
+        WORKSPACE_MAX_OPEN_BYTES,
+        TRANSCRIBE_MAX_RECORDING_BYTES,
+        LOCAL_VIDEO_MAX_INPUT_BYTES
+      ),
       sweepIntervalMs: 60_000,
     })
 

@@ -176,4 +176,16 @@ describe("network_wake_on_lan tool", () => {
       tool.run(ctx, { mac: "AA:BB:CC:DD:EE:FF", broadcast: "nope" })
     ).rejects.toThrow(ToolInputError)
   })
+
+  it("sends to a broadcast address", async () => {
+    // The kernel refuses a broadcast send with EACCES unless SO_BROADCAST was
+    // set on an already-bound UDP socket. The loopback broadcast address
+    // keeps the test off the real LAN.
+    await expect(
+      wakeTool().run(ctx, {
+        mac: "02:00:00:00:00:01",
+        broadcast: "127.255.255.255",
+      })
+    ).resolves.toMatchObject({ sent: true })
+  })
 })

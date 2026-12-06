@@ -103,9 +103,24 @@ export class JsonStore implements StoreApi {
   constructor(dir = dataDir()) {
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 })
     this.path = join(dir, "gateway.json")
-    this.#state = existsSync(this.path)
-      ? normalizeState(JSON.parse(readFileSync(this.path, "utf8")))
-      : defaultState()
+    if (existsSync(this.path)) {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(readFileSync(this.path, "utf8"))
+      } catch {
+        throw new Error(
+          `Gateway state file ${this.path} is not valid JSON. Restore a backup of the data directory, or remove that file to start with fresh state.`
+        )
+      }
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error(
+          `Gateway state file ${this.path} is not a JSON object. Restore a backup of the data directory, or remove that file to start with fresh state.`
+        )
+      }
+      this.#state = normalizeState(parsed)
+    } else {
+      this.#state = defaultState()
+    }
     // Expired sessions are dropped on boot; the rest live in memory.
     const now = Date.now()
     this.#state.sessions = this.#state.sessions.filter((s) => s.expiresAt > now)

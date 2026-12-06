@@ -102,17 +102,27 @@ export async function readJson(
   req: IncomingMessage,
   limit = 1024 * 1024
 ): Promise<{ ok: true; value: unknown } | { ok: false; tooLarge: boolean }> {
+  const declared = Number(req.headers["content-length"])
+  if (Number.isFinite(declared) && declared > limit) {
+    // Answer before reading. The caller closes the connection after the 413.
+    return { ok: false, tooLarge: true }
+  }
   const chunks: Buffer[] = []
   let size = 0
+  let tooLarge = false
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     size += buffer.length
     if (size > limit) {
-      req.destroy()
-      return { ok: false, tooLarge: true }
+      // Keep draining the body so the 413 can still be written on this
+      // socket; destroying the request here aborts the client instead.
+      tooLarge = true
+      chunks.length = 0
+      continue
     }
-    chunks.push(buffer)
+    if (!tooLarge) chunks.push(buffer)
   }
+  if (tooLarge) return { ok: false, tooLarge: true }
   if (size === 0) return { ok: true, value: undefined }
   try {
     return {

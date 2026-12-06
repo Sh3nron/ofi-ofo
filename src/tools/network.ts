@@ -125,11 +125,17 @@ async function sendMagicPacket(
 ): Promise<void> {
   const socket = createSocket("udp4")
   try {
-    try {
-      socket.setBroadcast(true)
-    } catch {
-      // Directed broadcasts may still work without SO_BROADCAST.
-    }
+    // SO_BROADCAST is only settable on a bound socket. Without it the kernel
+    // refuses every send to a broadcast address with EACCES. The plain
+    // `255.255.255.255` default and directed broadcasts both need it.
+    await new Promise<void>((resolve, reject) => {
+      socket.once("error", reject)
+      socket.bind(0, () => {
+        socket.off("error", reject)
+        resolve()
+      })
+    })
+    socket.setBroadcast(true)
     await new Promise<void>((resolve, reject) => {
       socket.once("error", reject)
       socket.send(packet, 0, packet.length, WAKE_PORT, broadcast, (error) => {

@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp, startApp } from "./app.ts"
 import type { App, RunningApp } from "./app.ts"
 import { AuditLog } from "./audit.ts"
+import type { HomeTarget } from "./home/contract.ts"
+import { LOCAL_VIDEO_MAX_INPUT_BYTES } from "./home/local-video-clip.ts"
 import { JsonStore } from "./store.ts"
 
 const dir = mkdtempSync(join(tmpdir(), "ofi-ofo-it-"))
@@ -238,6 +240,19 @@ describe("local gateway over HTTP", () => {
     expect(noKey.status).toBe(401)
   })
 
+  it("answers an oversized JSON body with 413 instead of resetting the connection", async () => {
+    const response = await fetch(running.mainUrl + "/v1/tools/system_info", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${operatorToken}`,
+      },
+      body: JSON.stringify({ padding: "x".repeat(2 * 1024 * 1024) }),
+    })
+    expect(response.status).toBe(413)
+    expect(await response.json()).toEqual({ error: "Request body is too large." })
+  })
+
   it("keeps audit history scoped when two keys share a name", async () => {
     const duplicate = await call("/api/keys", {
       name: "Test agent",
@@ -260,6 +275,15 @@ describe("local gateway over HTTP", () => {
     )
   })
 
+  it("advertises the manual public URL when the tunnel is off", async () => {
+    app.store.mutate((state) => {
+      state.settings.publicUrl = "https://gateway.example.test/"
+    })
+    const tunnel = await call("/api/tunnel")
+    expect(tunnel.status).toBe(200)
+    expect(tunnel.json.mcpUrl).toBe("https://gateway.example.test/mcp")
+  })
+
   it("reports tunnel disabled and serves the event stream", async () => {
     const overview = await call("/api/overview")
     expect(overview.status).toBe(200)
@@ -278,6 +302,26 @@ describe("local gateway over HTTP", () => {
       "retry:"
     )
     controller.abort()
+  })
+
+  it("lets workspace tools open sources up to the largest tool input cap", async () => {
+    const root = join(dir, "videos")
+    mkdirSync(root)
+    writeFileSync(join(root, "clip.mp4"), "not really a video")
+    const target: HomeTarget = {
+      id: "videos",
+      name: "Videos",
+      room: "Office",
+      kind: "workspace",
+      root,
+    }
+    app.store.mutate((state) => {
+      state.home.targets.push(target)
+    })
+    const opened = await app.workspace
+      .forPrincipal("key:test", [target])
+      .open("videos", "clip.mp4", LOCAL_VIDEO_MAX_INPUT_BYTES)
+    expect(Buffer.from(opened.bytes).toString()).toBe("not really a video")
   })
 
   it("restores audit metadata from a bounded tail without exposing old arguments", () => {

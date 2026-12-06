@@ -2,8 +2,11 @@
 import { createServer } from "node:net"
 import { createApp, startApp } from "./app.ts"
 import { createAgentKey, revokeAgentKey } from "./auth.ts"
+import { parseCliArgs } from "./cli-args.ts"
 import { execFile } from "./exec.ts"
+import { SSH_MODES } from "./ssh/config.ts"
 import { JsonStore, VERSION, dataDir } from "./store.ts"
+import { allTools } from "./tools/index.ts"
 import type { GatewayState } from "./types.ts"
 
 function usage(): void {
@@ -25,6 +28,7 @@ Environment:
   OFIOFO_TUNNEL       "1" to publish the MCP endpoint with OpenTunnel
   OFIOFO_TUNNEL_PORT  loopback MCP port (default 7421)
   OFIOFO_TUNNEL_ROUTE stable route name (default ofi-ofo)
+  OFIOFO_PUBLIC_URL   manual public URL when OpenTunnel is off
   OFIOFO_LOG_LEVEL    debug | info
 `)
 }
@@ -119,9 +123,16 @@ async function doctor(store: JsonStore): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const [, , command = "serve", ...rest] = process.argv
+  const argv = process.argv.slice(2)
+  const { command, rest } = parseCliArgs(argv)
 
-  if (command === "help" || command === "--help" || command === "-h") {
+  if (
+    command === "help" ||
+    command === "--help" ||
+    command === "-h" ||
+    argv.includes("--help") ||
+    argv.includes("-h")
+  ) {
     usage()
     return
   }
@@ -174,14 +185,30 @@ async function main(): Promise<void> {
     if (action === "create") {
       const name = withoutFlags(keyArgs, ["--role", "--tools"])[0]
       if (!name) throw new Error("key create needs a name")
-      const role = flag(keyArgs, "--role") === "viewer" ? "viewer" : "operator"
-      const toolsFlag = flag(keyArgs, "--tools")
-      const tools: "*" | string[] = toolsFlag
-        ? toolsFlag
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean)
-        : "*"
+      const roleFlag = flag(keyArgs, "--role")
+      if (roleFlag !== undefined && roleFlag !== "operator" && roleFlag !== "viewer") {
+        throw new Error("--role must be operator or viewer")
+      }
+      const role = roleFlag === "viewer" ? "viewer" : "operator"
+      let tools: "*" | string[] = "*"
+      if (keyArgs.includes("--tools")) {
+        const toolsFlag = flag(keyArgs, "--tools")
+        const names = toolsFlag
+          ? toolsFlag.split(",").map((value) => value.trim()).filter(Boolean)
+          : []
+        if (names.length === 0) {
+          throw new Error("--tools needs at least one tool name (or omit it for all tools)")
+        }
+        const known = new Set([
+          ...allTools.map((tool) => tool.name),
+          ...SSH_MODES.map((mode) => `ssh_${mode}`),
+        ])
+        const unknown = names.filter((tool) => !known.has(tool))
+        if (unknown.length > 0) {
+          throw new Error(`Unknown tool(s): ${unknown.join(", ")}`)
+        }
+        tools = names
+      }
       const { key, token } = await createAgentKey(store, { name, role, tools })
       process.stdout.write(
         `Created ${key.id}\nToken (shown once):\n${token}\n\nUse as: Authorization: Bearer ${token}\n`
@@ -193,6 +220,9 @@ async function main(): Promise<void> {
   }
 
   if (command !== "serve") {
+    process.stderr.write(
+      `ofi-ofo: unknown command "${command}". Run "ofi-ofo --help" to list commands.\n\n`
+    )
     usage()
     process.exitCode = 1
     return

@@ -143,6 +143,9 @@ export function requestHandler(
       if (req.method !== "GET" && req.method !== "HEAD") {
         const read = await readJson(req)
         if (!read.ok) {
+          // A body that was refused before it was read cannot keep this
+          // connection usable; say so instead of leaving a half-read request.
+          if (read.tooLarge) res.setHeader("connection", "close")
           await send(
             res,
             fail(

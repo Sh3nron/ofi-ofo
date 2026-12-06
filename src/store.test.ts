@@ -29,6 +29,15 @@ it("loads old state without relay or monitoring fields and preserves the active 
   expect(store.read("setupToken")).toEqual(state.setupToken)
 })
 
+it("refuses a corrupt state file with an actionable error instead of crashing", () => {
+  dir = mkdtempSync(join(tmpdir(), "ofi-ofo-store-"))
+  writeFileSync(join(dir, "gateway.json"), "{not json")
+  expect(() => new JsonStore(dir)).toThrow(
+    /state file .*gateway\.json is not valid JSON.*Restore a backup/
+  )
+  expect(readFileSync(join(dir, "gateway.json"), "utf8")).toBe("{not json")
+})
+
 it("does not publish in-memory changes when persisting them fails", () => {
   dir = mkdtempSync(join(tmpdir(), "ofi-ofo-store-"))
   const store = new JsonStore(dir)

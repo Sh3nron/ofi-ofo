@@ -10,6 +10,7 @@ export const tunnelRoutes: Route[] = [
     handler(ctx) {
       const status = ctx.app.tunnel.status()
       const settings = ctx.app.store.read("settings")
+      const publicUrl = settings.publicUrl.replace(/\/+$/, "")
       return json({
         status,
         settings: {
@@ -18,7 +19,9 @@ export const tunnelRoutes: Route[] = [
           tunnelPort: settings.tunnelPort,
           publicUrl: settings.publicUrl,
         },
-        mcpUrl: tunnelMcpUrl(status),
+        // Fall back to the operator's manual public URL when no tunnel is
+        // online, so a reverse-proxied install still advertises `/mcp`.
+        mcpUrl: tunnelMcpUrl(status) ?? (publicUrl ? `${publicUrl}/mcp` : null),
       })
     },
   },
