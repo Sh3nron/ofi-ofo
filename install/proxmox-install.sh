@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# OFI OFO — in-container installer.
+# OFI OFO — in-guest installer.
 #
 # Run this INSIDE the Debian/Ubuntu LXC (or VM) that will host the gateway,
 # as root. install/proxmox.sh runs it for you over `pct exec`; it can also be
@@ -13,23 +13,12 @@
 #
 # Idempotent: re-running refreshes the code in /opt/ofi-ofo and restarts
 # the service. It never touches /var/lib/ofi-ofo (keys, devices, audit).
+#
+# Everything runs from main(), so a truncated `curl ... | bash` download is
+# parsed but never executed.
 
 set -Eeuo pipefail
 shopt -s inherit_errexit
-
-error_handler() {
-  local line_no="${1:-unknown}"
-  printf '\n\033[0;31m[ERROR]\033[0m Install failed at line %s of proxmox-install.sh. Your data in /var/lib/ofi-ofo was not touched.\n' "$line_no" >&2
-}
-trap 'error_handler "$LINENO"' ERR
-
-STAGE_DIR=""
-cleanup_stage() {
-  if [[ -n "${STAGE_DIR:-}" && -d "${STAGE_DIR:-}" ]]; then
-    rm -rf "$STAGE_DIR"
-  fi
-}
-trap cleanup_stage EXIT
 
 # ── Presentation ─────────────────────────────────────────────────────────────
 
@@ -68,60 +57,118 @@ die() {
   exit 1
 }
 
+usage() {
+  cat <<'EOF'
+Usage: proxmox-install.sh
+
+Installs or updates OFI OFO on a Debian or Ubuntu guest that boots systemd.
+Run it as root inside the guest (sudo works); it does not need a Proxmox node.
+
+It installs the runtime packages (including adb), Node.js 26 when needed,
+the gateway source in /opt/ofi-ofo and a hardened systemd unit, then waits
+for /api/health. Re-running updates the code in place and restarts the
+service; /var/lib/ofi-ofo (keys, devices, audit, tunnel identity) is kept.
+
+Environment:
+  OFIOFO_REF       branch, tag or commit to install (default: main)
+  OFIOFO_ARCHIVE   absolute path to a local ofi-ofo .tar.gz instead of GitHub
+  NO_COLOR         set (non-empty) to disable colour on a terminal
+
+Examples:
+  curl -fsSL https://raw.githubusercontent.com/Sh3nron/ofi-ofo/main/install/proxmox-install.sh | sudo bash
+  sudo OFIOFO_REF=v0.1.0 bash proxmox-install.sh
+  sudo OFIOFO_ARCHIVE=/root/ofi-ofo-source.tar.gz bash proxmox-install.sh
+EOF
+}
+
+# ── Traps ────────────────────────────────────────────────────────────────────
+
+STAGE_DIR=""
+cleanup_stage() {
+  if [[ -n "${STAGE_DIR:-}" && -d "${STAGE_DIR:-}" ]]; then
+    rm -rf "$STAGE_DIR"
+  fi
+}
+trap cleanup_stage EXIT
+
+error_handler() {
+  local line_no="${1:-unknown}"
+  printf '\n\033[0;31m[ERROR]\033[0m Install failed at line %s of proxmox-install.sh. Your data in /var/lib/ofi-ofo was not touched.\n' "$line_no" >&2
+  exit 1
+}
+trap 'error_handler "$LINENO"' ERR
+
 # ── Preflight ────────────────────────────────────────────────────────────────
 
-if [[ "${EUID}" -ne 0 ]]; then
-  die "Run this installer as root inside the container."
-fi
+require_root() {
+  if [[ "${EUID}" -ne 0 ]]; then
+    die "Run this installer as root inside the guest (try: sudo bash proxmox-install.sh)."
+  fi
+}
 
-if [[ ! -r /etc/os-release ]]; then
-  die "/etc/os-release not found; this installer targets Debian/Ubuntu."
-fi
-OS_ID="$(awk -F= '$1 == "ID" {print $2; exit}' /etc/os-release | tr -d '"')"
-case "$OS_ID" in
-  debian | ubuntu) ;;
-  *) die "Unsupported OS '${OS_ID:-unknown}'. This installer supports Debian and Ubuntu only." ;;
-esac
-if ! command -v systemctl >/dev/null 2>&1 || [[ ! -d /run/systemd/system ]]; then
-  die "This installer needs a booted systemd guest. Use the Docker installer for a container without systemd."
-fi
+preflight() {
+  local os_id=""
 
-OFIOFO_REF="${OFIOFO_REF:-main}"
-if ! [[ "$OFIOFO_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
-  die "OFIOFO_REF contains unsupported characters: $OFIOFO_REF"
-fi
-OFIOFO_ARCHIVE="${OFIOFO_ARCHIVE:-}"
-if [[ -n "$OFIOFO_ARCHIVE" ]]; then
-  [[ "$OFIOFO_ARCHIVE" == /* && -f "$OFIOFO_ARCHIVE" && -r "$OFIOFO_ARCHIVE" ]] \
-    || die "OFIOFO_ARCHIVE must be the absolute path to a readable local .tar.gz file."
-fi
+  if [[ ! -r /etc/os-release ]]; then
+    die "/etc/os-release not found; this installer targets Debian/Ubuntu."
+  fi
+  os_id="$(awk -F= '$1 == "ID" {print $2; exit}' /etc/os-release | tr -d '"')"
+  case "$os_id" in
+    debian | ubuntu) ;;
+    *) die "Unsupported OS '${os_id:-unknown}'. This installer supports Debian and Ubuntu only." ;;
+  esac
+  if ! command -v systemctl >/dev/null 2>&1 || [[ ! -d /run/systemd/system ]]; then
+    die "This installer needs a booted systemd guest. Use the Docker installer for a container without systemd."
+  fi
 
-INSTALL_DIR="/opt/ofi-ofo"
-DATA_DIR="/var/lib/ofi-ofo"
-ENV_FILE="/etc/ofi-ofo.env"
-UNIT_FILE="/etc/systemd/system/ofi-ofo.service"
+  OFIOFO_REF="${OFIOFO_REF:-main}"
+  if ! [[ "$OFIOFO_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+    die "OFIOFO_REF contains unsupported characters: $OFIOFO_REF"
+  fi
+  OFIOFO_ARCHIVE="${OFIOFO_ARCHIVE:-}"
+  if [[ -n "$OFIOFO_ARCHIVE" ]]; then
+    [[ "$OFIOFO_ARCHIVE" == /* && -f "$OFIOFO_ARCHIVE" && -r "$OFIOFO_ARCHIVE" ]] \
+      || die "OFIOFO_ARCHIVE must be the absolute path to a readable local .tar.gz file."
+  elif ! resolves github.com; then
+    die "Cannot resolve github.com from this guest. The installer downloads OFI OFO from GitHub; fix DNS/network access, or set OFIOFO_ARCHIVE to a local .tar.gz copy."
+  fi
+}
+
+# resolves HOST — DNS check with a short timeout (used by the network preflight).
+resolves() {
+  local host="$1"
+  if command -v getent >/dev/null 2>&1; then
+    timeout 15 getent hosts "$host" >/dev/null 2>&1
+  else
+    timeout 15 bash -c "exec 3<>/dev/tcp/${host}/443" >/dev/null 2>&1
+  fi
+}
 
 # ── Packages ─────────────────────────────────────────────────────────────────
 
-export DEBIAN_FRONTEND=noninteractive
+install_packages() {
+  local -a packages=(
+    curl ca-certificates ffmpeg git jq openssh-client poppler-utils python3
+    tesseract-ocr tesseract-ocr-eng unzip util-linux xz-utils
+  )
 
-msg_info "Updating apt and installing prerequisites (curl, git, jq, adb, ...)..."
-apt-get update
+  export DEBIAN_FRONTEND=noninteractive
 
-packages=(
-  curl ca-certificates ffmpeg git jq openssh-client poppler-utils python3
-  tesseract-ocr tesseract-ocr-eng unzip util-linux xz-utils
-)
-if ! apt-get install -y --no-install-recommends "${packages[@]}" android-tools-adb; then
-  msg_warn "'android-tools-adb' unavailable; retrying with the 'adb' package."
-  apt-get install -y --no-install-recommends "${packages[@]}" adb
-fi
+  msg_info "Updating apt and installing prerequisites (curl, git, jq, adb, ...)..."
+  if ! apt-get update; then
+    die "apt-get update failed. Check the guest's apt sources and network access, then re-run."
+  fi
+  if ! apt-get install -y --no-install-recommends "${packages[@]}" android-tools-adb; then
+    msg_warn "'android-tools-adb' unavailable; retrying with the 'adb' package."
+    apt-get install -y --no-install-recommends "${packages[@]}" adb
+  fi
 
-hash -r
-if ! command -v adb >/dev/null 2>&1; then
-  die "'adb' is still not available after apt install. Check the apt sources and re-run."
-fi
-msg_ok "adb: $(adb version | head -n 1)"
+  hash -r
+  if ! command -v adb >/dev/null 2>&1; then
+    die "'adb' is still not available after apt install. Check the apt sources and re-run."
+  fi
+  msg_ok "adb: $(adb version | head -n 1)"
+}
 
 # ── Node.js 26 (tarball fallback is the official nodejs.org build) ───────────
 
@@ -190,73 +237,82 @@ install_node_from_tarball() {
   hash -r
 }
 
-if node_is_supported; then
-  msg_ok "Node.js $(node -v) already present; skipping Node install."
-else
-  msg_info "Installing Node.js 26 via NodeSource..."
-  if install_node_via_nodesource; then
-    msg_ok "Node.js $(node -v) installed via NodeSource."
+install_node() {
+  if node_is_supported; then
+    msg_ok "Node.js $(node -v) already present; skipping Node install."
   else
-    msg_warn "NodeSource install failed; falling back to the official nodejs.org tarball."
-    install_node_from_tarball
+    msg_info "Installing Node.js 26 via NodeSource..."
+    if install_node_via_nodesource; then
+      msg_ok "Node.js $(node -v) installed via NodeSource."
+    else
+      msg_warn "NodeSource install failed; falling back to the official nodejs.org tarball."
+      install_node_from_tarball
+    fi
   fi
-fi
 
-if ! node_is_supported; then
-  die "Node.js 22.18+, 24.x or 26.x with npm is required (found: $(node -v 2>/dev/null || echo none))."
-fi
-msg_ok "node $(node -v), npm $(npm -v)"
+  if ! node_is_supported; then
+    die "Node.js 22.18+, 24.x or 26.x with npm is required (found: $(node -v 2>/dev/null || echo none))."
+  fi
+  msg_ok "node $(node -v), npm $(npm -v)"
+}
 
 # ── Service user and data directory ──────────────────────────────────────────
 
-if ! id -u ofi >/dev/null 2>&1; then
-  msg_info "Creating system user 'ofi' (no login shell)..."
-  useradd --system --user-group \
-    --home-dir "$DATA_DIR" --no-create-home \
-    --shell /usr/sbin/nologin ofi
-fi
+ensure_user_and_data_dir() {
+  if ! id -u ofi >/dev/null 2>&1; then
+    msg_info "Creating system user 'ofi' (no login shell)..."
+    useradd --system --user-group \
+      --home-dir "$DATA_DIR" --no-create-home \
+      --shell /usr/sbin/nologin ofi
+  fi
 
-install -d -m 0700 -o ofi -g ofi "$DATA_DIR"
-msg_ok "Data directory ${DATA_DIR} ready (0700, ofi:ofi)."
+  install -d -m 0700 -o ofi -g ofi "$DATA_DIR"
+  msg_ok "Data directory ${DATA_DIR} ready (0700, ofi:ofi)."
+}
 
 # ── Fetch and refresh the source ─────────────────────────────────────────────
 
-STAGE_DIR="$(mktemp -d)"
-mkdir -p "${STAGE_DIR}/extract"
-if [[ -n "$OFIOFO_ARCHIVE" ]]; then
-  msg_info "Reading OFI OFO from the supplied local archive..."
-  tar -xzf "$OFIOFO_ARCHIVE" -C "${STAGE_DIR}/extract"
-else
-  ARCHIVE_URL="https://github.com/Sh3nron/ofi-ofo/archive/${OFIOFO_REF}.tar.gz"
-  msg_info "Downloading OFI OFO (ref: ${OFIOFO_REF}) from GitHub..."
-  curl -fsSL "$ARCHIVE_URL" -o "${STAGE_DIR}/repo.tar.gz"
-  tar -xzf "${STAGE_DIR}/repo.tar.gz" -C "${STAGE_DIR}/extract"
-fi
+fetch_source() {
+  STAGE_DIR="$(mktemp -d)"
+  mkdir -p "${STAGE_DIR}/extract"
+  if [[ -n "$OFIOFO_ARCHIVE" ]]; then
+    msg_info "Reading OFI OFO from the supplied local archive..."
+    tar -xzf "$OFIOFO_ARCHIVE" -C "${STAGE_DIR}/extract"
+  else
+    local url="https://github.com/Sh3nron/ofi-ofo/archive/${OFIOFO_REF}.tar.gz"
+    msg_info "Downloading OFI OFO (ref: ${OFIOFO_REF}) from GitHub..."
+    if ! curl -fsSL "$url" -o "${STAGE_DIR}/repo.tar.gz"; then
+      die "Could not download ${url}. Check the ref name and the guest's network access."
+    fi
+    tar -xzf "${STAGE_DIR}/repo.tar.gz" -C "${STAGE_DIR}/extract"
+  fi
 
-SRC_DIR="$(find "${STAGE_DIR}/extract" -mindepth 1 -maxdepth 1 -type d -print -quit)"
-if [[ -z "$SRC_DIR" || ! -f "${SRC_DIR}/src/main.ts" ]]; then
-  die "Source archive does not look like ofi-ofo (src/main.ts missing). Refusing to continue."
-fi
+  local src_dir=""
+  src_dir="$(find "${STAGE_DIR}/extract" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+  if [[ -z "$src_dir" || ! -f "${src_dir}/src/main.ts" ]]; then
+    die "Source archive does not look like ofi-ofo (src/main.ts missing). Refusing to continue."
+  fi
 
-msg_info "Installing gateway dependencies in the staged checkout..."
-npm ci --omit=dev --prefix "$SRC_DIR"
+  msg_info "Installing gateway dependencies in the staged checkout..."
+  npm ci --omit=dev --prefix "$src_dir"
 
-BACKUP_DIR=""
-if [[ -e "$INSTALL_DIR" ]]; then
-  BACKUP_DIR="/opt/ofi-ofo.backup.$(date +%Y%m%d%H%M%S)"
-  mv "$INSTALL_DIR" "$BACKUP_DIR"
-  msg_info "Previous install moved aside to ${BACKUP_DIR} (removed once the new version is healthy)."
-fi
-mv "$SRC_DIR" "$INSTALL_DIR"
-msg_ok "Source installed at ${INSTALL_DIR}."
+  if [[ -e "$INSTALL_DIR" ]]; then
+    BACKUP_DIR="/opt/ofi-ofo.backup.$(date +%Y%m%d%H%M%S)"
+    mv "$INSTALL_DIR" "$BACKUP_DIR"
+    msg_info "Previous install moved aside to ${BACKUP_DIR} (removed once the new version is healthy)."
+  fi
+  mv "$src_dir" "$INSTALL_DIR"
+  msg_ok "Source installed at ${INSTALL_DIR}."
+}
 
 # ── Environment file and systemd unit ────────────────────────────────────────
 
-if [[ ! -e "$ENV_FILE" ]]; then
-  msg_info "Creating ${ENV_FILE}..."
-  (
-    umask 077
-    cat >"$ENV_FILE" <<'EOF'
+write_env_file() {
+  if [[ ! -e "$ENV_FILE" ]]; then
+    msg_info "Creating ${ENV_FILE}..."
+    (
+      umask 077
+      cat >"$ENV_FILE" <<'EOF'
 # OFI OFO — written by install/proxmox-install.sh. Edit with care:
 # bind/port/tunnel changes stored here are read when the state file is first
 # created; later changes are made in the dashboard (some need a restart).
@@ -274,12 +330,14 @@ XDG_DATA_HOME=/var/lib/ofi-ofo/xdg/data
 XDG_STATE_HOME=/var/lib/ofi-ofo/xdg/state
 OFIOFO_LOG_LEVEL=info
 EOF
-  )
-fi
-chmod 0600 "$ENV_FILE"
+    )
+  fi
+  chmod 0600 "$ENV_FILE"
+}
 
-msg_info "Writing the systemd unit..."
-cat >"$UNIT_FILE" <<'EOF'
+write_unit() {
+  msg_info "Writing the systemd unit..."
+  cat >"$UNIT_FILE" <<'EOF'
 [Unit]
 Description=OFI OFO
 After=network-online.target
@@ -304,66 +362,143 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 EOF
-chmod 0644 "$UNIT_FILE"
+  chmod 0644 "$UNIT_FILE"
+}
 
 # ── Start and verify ─────────────────────────────────────────────────────────
 
-systemctl daemon-reload
-systemctl enable ofi-ofo >/dev/null
-msg_info "Restarting ofi-ofo..."
-systemctl restart ofi-ofo
+wait_for_health() {
+  local attempts="${1:-30}"
+  local attempt
+  for ((attempt = 1; attempt <= attempts; attempt += 1)); do
+    if curl -fsS --max-time 2 http://127.0.0.1:7420/api/health >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
 
-msg_info "Waiting up to 60 seconds for the gateway health endpoint..."
-HEALTH_OK=0
-for _attempt in $(seq 1 30); do
-  if curl -fsS --max-time 2 http://127.0.0.1:7420/api/health >/dev/null 2>&1; then
-    HEALTH_OK=1
-    break
+start_service() {
+  systemctl daemon-reload
+  systemctl enable ofi-ofo >/dev/null
+  msg_info "Restarting ofi-ofo..."
+  systemctl restart ofi-ofo
+
+  msg_info "Waiting up to 60 seconds for the gateway health endpoint..."
+  if wait_for_health 30; then
+    msg_ok "Gateway health check passed."
+    return 0
   fi
-  sleep 2
-done
 
-if [[ "$HEALTH_OK" != "1" ]]; then
   msg_error "The gateway did not become healthy. Recent unit status:"
   systemctl status ofi-ofo --no-pager -l || true
   msg_error "Recent journal (install backup, if any, is at: ${BACKUP_DIR:-none}):"
   journalctl -u ofi-ofo -n 50 --no-pager || true
-  die "Gateway health check failed after 60 seconds."
-fi
-msg_ok "Gateway health check passed."
 
-if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]]; then
-  rm -rf "$BACKUP_DIR"
-  msg_info "Removed the previous-install backup at ${BACKUP_DIR}."
-fi
+  if [[ -n "${BACKUP_DIR:-}" && -d "$BACKUP_DIR" ]]; then
+    msg_warn "Restoring the previous version from ${BACKUP_DIR}..."
+    rm -rf "$INSTALL_DIR"
+    mv "$BACKUP_DIR" "$INSTALL_DIR"
+    BACKUP_DIR=""
+    systemctl restart ofi-ofo || true
+    if wait_for_health 15; then
+      msg_ok "Previous version restored and healthy."
+    else
+      msg_error "The previous version was restored but is not healthy either; check journalctl -u ofi-ofo."
+    fi
+  fi
+  die "Gateway health check failed after 60 seconds."
+}
 
 # ── Summary ──────────────────────────────────────────────────────────────────
 
-SERVICE_STATE="$(systemctl is-active ofi-ofo 2>/dev/null || true)"
-SERVICE_ENABLED="$(systemctl is-enabled ofi-ofo 2>/dev/null || true)"
-HOST_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-if [[ -z "$HOST_IP" ]]; then
-  HOST_IP="127.0.0.1"
-fi
+print_summary() {
+  local service_state=""
+  local service_enabled=""
+  local host_ip=""
+  local setup_token_output=""
+  local tunnel_enabled="false"
 
-SETUP_TOKEN_OUTPUT="$(su -s /bin/bash ofi -c "OFIOFO_DATA_DIR=${DATA_DIR} node ${INSTALL_DIR}/src/main.ts setup-token" || true)"
-if [[ -z "$SETUP_TOKEN_OUTPUT" ]]; then
-  SETUP_TOKEN_OUTPUT="<run: su -s /bin/bash ofi -c 'OFIOFO_DATA_DIR=${DATA_DIR} node ${INSTALL_DIR}/src/main.ts setup-token'>"
-fi
+  service_state="$(systemctl is-active ofi-ofo 2>/dev/null || true)"
+  service_enabled="$(systemctl is-enabled ofi-ofo 2>/dev/null || true)"
+  host_ip="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+(\.[0-9]+){3}$' | head -n 1 || true)"
+  if [[ -z "$host_ip" ]]; then
+    host_ip="127.0.0.1"
+  fi
 
-printf '\n'
-msg_ok "OFI OFO is running (state: ${SERVICE_STATE:-unknown}, enabled: ${SERVICE_ENABLED:-unknown})."
-printf '  Dashboard:   http://%s:7420\n' "$HOST_IP"
-printf '  Setup token: %s\n' "$SETUP_TOKEN_OUTPUT"
-printf '\nNext steps:\n'
-printf '  1. Open the dashboard URL above and enter the setup token to create\n'
-printf '     the gateway admin username and password.\n'
-printf '  2. Create an agent key named "My agent" in the dashboard and copy the\n'
-printf '     ofo_... token (shown only once).\n'
-printf '  3. In Alia (or any MCP client): Settings -> Integrations -> Add a custom server, with the\n'
-printf '     tunnel MCP URL from the dashboard and header\n'
-printf '     Authorization: Bearer <your ofo_... key>.\n'
-printf '\nUseful commands:\n'
-printf '  systemctl status ofi-ofo\n'
-printf '  journalctl -u ofi-ofo -f\n'
-printf '  su -s /bin/bash ofi -c "OFIOFO_DATA_DIR=%s node %s/src/main.ts doctor"\n' "$DATA_DIR" "$INSTALL_DIR"
+  setup_token_output="$(su -s /bin/bash ofi -c "OFIOFO_DATA_DIR=${DATA_DIR} node ${INSTALL_DIR}/src/main.ts setup-token" || true)"
+  if [[ -z "$setup_token_output" ]]; then
+    setup_token_output="<run: su -s /bin/bash ofi -c 'OFIOFO_DATA_DIR=${DATA_DIR} node ${INSTALL_DIR}/src/main.ts setup-token'>"
+  fi
+
+  if command -v jq >/dev/null 2>&1 && [[ -r "${DATA_DIR}/gateway.json" ]]; then
+    tunnel_enabled="$(jq -r '.settings.tunnelEnabled // false' "${DATA_DIR}/gateway.json" 2>/dev/null || echo false)"
+  fi
+
+  printf '\n'
+  msg_ok "OFI OFO is running (state: ${service_state:-unknown}, enabled: ${service_enabled:-unknown})."
+  printf '  Dashboard:   http://%s:7420\n' "$host_ip"
+  printf '  Setup token: %s\n' "$setup_token_output"
+  if [[ "$tunnel_enabled" == "true" ]]; then
+    printf '\nOpenTunnel: enabled. The gateway is publishing its key-authenticated\n'
+    printf '  MCP/REST listener through OpenTunnel, so a cloud client such as Alia can\n'
+    printf '  reach it without port forwarding. The dashboard itself stays LAN-only.\n'
+    printf '  The public MCP URL is shown in the dashboard Tunnel section. To keep\n'
+    printf '  this install LAN-only, turn OpenTunnel off in the dashboard (or set\n'
+    printf '  OFIOFO_TUNNEL=0 in %s before its first start).\n' "$ENV_FILE"
+  fi
+  printf '\nNext steps:\n'
+  printf '  1. Open the dashboard URL above and enter the setup token to create\n'
+  printf '     the gateway admin username and password.\n'
+  printf '  2. Create an agent key named "My agent" in the dashboard and copy the\n'
+  printf '     ofo_... token (shown only once).\n'
+  printf '  3. In Alia (or any MCP client): Settings -> Integrations -> Add connection, with the\n'
+  printf '     tunnel MCP URL from the dashboard and header\n'
+  printf '     Authorization: Bearer <your ofo_... key>.\n'
+  printf '\nUseful commands:\n'
+  printf '  systemctl status ofi-ofo\n'
+  printf '  journalctl -u ofi-ofo -f\n'
+  printf '  su -s /bin/bash ofi -c "OFIOFO_DATA_DIR=%s node %s/src/main.ts doctor"\n' "$DATA_DIR" "$INSTALL_DIR"
+}
+
+# ── Main ─────────────────────────────────────────────────────────────────────
+
+main() {
+  local arg=""
+
+  for arg in "$@"; do
+    case "$arg" in
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      *) die "Unknown argument: $arg (try --help)" ;;
+    esac
+  done
+
+  INSTALL_DIR="/opt/ofi-ofo"
+  DATA_DIR="/var/lib/ofi-ofo"
+  ENV_FILE="/etc/ofi-ofo.env"
+  UNIT_FILE="/etc/systemd/system/ofi-ofo.service"
+  BACKUP_DIR=""
+
+  require_root
+  preflight
+  install_packages
+  install_node
+  ensure_user_and_data_dir
+  fetch_source
+  write_env_file
+  write_unit
+  start_service
+
+  if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]]; then
+    rm -rf "$BACKUP_DIR"
+    msg_info "Removed the previous-install backup at ${BACKUP_DIR}."
+  fi
+
+  print_summary
+}
+
+main "$@"
