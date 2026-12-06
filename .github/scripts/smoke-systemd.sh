@@ -18,6 +18,11 @@ work_dir="$(mktemp -d)"
 trap 'rm -r -- "$work_dir"' EXIT
 umask 077
 
+# --help works without making any changes.
+help_output="$(sudo env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  bash "$installer" --help)"
+grep -Fq 'Usage: proxmox-install.sh' <<<"$help_output"
+
 # Keep the dashboard local and never register an OpenTunnel in CI.
 cat > "$work_dir/ofi-ofo.env" <<'EOF'
 OFIOFO_BIND=127.0.0.1
@@ -61,6 +66,13 @@ verify_install() {
   sudo cmp -s "$work_dir/ofi-ofo.env" /etc/ofi-ofo.env
   sudo jq -e '.settings.tunnelEnabled == false' /var/lib/ofi-ofo/gateway.json > /dev/null
   test -x /usr/bin/ssh && test -x /usr/bin/ssh-keygen && test -x /usr/bin/prlimit
+  # The documented way to retrieve the setup token works before the dashboard
+  # is claimed, and returns the token that is stored. Never print it.
+  local setup_token stored_token
+  setup_token="$(sudo su -s /bin/bash ofi -c 'OFIOFO_DATA_DIR=/var/lib/ofi-ofo node /opt/ofi-ofo/src/main.ts setup-token')"
+  stored_token="$(sudo jq -r '.setupToken.token' /var/lib/ofi-ofo/gateway.json)"
+  test -n "$setup_token"
+  test "$setup_token" = "$stored_token"
 }
 
 run_installer

@@ -42,7 +42,13 @@ jobs:
           node companion/browser.mjs --help
       - name: Lint installers
         if: matrix.node == '26'
-        run: shellcheck install/*.sh .github/scripts/smoke-systemd.sh
+        run: shellcheck install/*.sh .github/scripts/*.sh
+      - name: Lint workflows
+        if: matrix.node == '26'
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Proxmox wrapper harness
+        if: matrix.node == '26'
+        run: sudo bash .github/scripts/test-proxmox-wrapper.sh install/proxmox.sh
 
   desktop:
     name: Python desktop companion
@@ -83,6 +89,8 @@ jobs:
           grep -F '<title>OFI OFO</title>' "$RUNNER_TEMP/ofi-ofo-dashboard.html"
           curl --fail --silent --show-error http://127.0.0.1:7420/api/health | jq -e '.ok == true'
           docker compose exec -T ofi-ofo test -s /data/gateway.json
+          test "$(docker compose exec -T ofi-ofo node -e 'const state = require("/data/gateway.json"); process.stdout.write(String(state.settings.tunnelEnabled))')" = false
+          docker compose exec -T ofi-ofo node src/main.ts setup-token > /dev/null
       - name: Container diagnostics
         if: failure()
         run: docker compose ps --all
@@ -91,10 +99,14 @@ jobs:
         run: docker compose down --volumes
 
   installer:
-    name: Systemd installer smoke test
+    name: Systemd installer smoke test (${{ matrix.os }})
     # The installer runs as root; use a disposable GitHub-hosted VM.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,10 +129,61 @@ jobs:
             bash .github/scripts/smoke-systemd.sh install/proxmox-install.sh "$COMMIT" "$archive"
           fi
 
+  docker-installer:
+    name: Docker installer smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Archive the checkout
+        run: |
+          git archive --format=tar.gz --prefix=ofi-ofo/ -o "$RUNNER_TEMP/ofi-ofo.tar.gz" HEAD
+          sudo install -m 0644 "$RUNNER_TEMP/ofi-ofo.tar.gz" /tmp/ofi-ofo.tar.gz
+
+      - name: Install as a user without docker-group access but with sudo
+        env:
+          OFIOFO_ARCHIVE: /tmp/ofi-ofo.tar.gz
+          OFIOFO_TUNNEL: "0"
+        run: |
+          sudo useradd --create-home --shell /bin/bash qa-user
+          echo 'qa-user ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/qa-user >/dev/null
+          sudo -u qa-user env OFIOFO_ARCHIVE="$OFIOFO_ARCHIVE" OFIOFO_TUNNEL=0 \
+            bash install/docker.sh --yes
+
+      - name: Verify tunnel setting, volume name and setup token
+        run: |
+          sudo grep -Fx 'OFIOFO_TUNNEL=0' /opt/ofi-ofo/.env
+          test "$(sudo stat -c %a /opt/ofi-ofo/.env)" = 600
+          docker volume ls --format '{{.Name}}' | grep -Fx ofi-ofo-data
+          curl --fail --silent --show-error http://127.0.0.1:7420/api/health | jq -e '.ok == true'
+          test "$(docker exec ofi-ofo node -e 'const state = require("/data/gateway.json"); process.stdout.write(String(state.settings.tunnelEnabled))')" = false
+          docker exec ofi-ofo node src/main.ts setup-token > /dev/null
+          docker exec ofi-ofo sh -c 'echo keep > /data/ci-marker'
+
+      - name: Re-run as root, keeping the saved settings and volume
+        env:
+          OFIOFO_ARCHIVE: ${{ runner.temp }}/ofi-ofo.tar.gz
+        run: sudo --preserve-env=OFIOFO_ARCHIVE bash install/docker.sh --yes
+
+      - name: Verify the update kept state
+        run: |
+          sudo grep -Fx 'OFIOFO_TUNNEL=0' /opt/ofi-ofo/.env
+          docker exec ofi-ofo cat /data/ci-marker
+          curl --fail --silent --show-error http://127.0.0.1:7420/api/health | jq -e '.ok == true'
+
+      - name: Clean up
+        if: always()
+        run: |
+          sudo docker compose -f /opt/ofi-ofo/docker-compose.yml down --volumes || true
+          sudo rm -rf /opt/ofi-ofo
+
   release:
     name: Release gate
     if: ${{ always() }}
-    needs: [check, desktop, docker, installer]
+    needs: [check, desktop, docker, installer, docker-installer]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
