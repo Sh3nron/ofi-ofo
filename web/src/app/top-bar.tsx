@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router"
 import {
-  Bell,
   LogOut,
   Search,
   Settings,
@@ -10,11 +9,17 @@ import {
 import { cn } from "@/lib/utils"
 import { api, clearSessionExpired } from "@/lib/api"
 import { initials } from "@/lib/format"
-import { useSessionInfo, usePendingRequestsCount } from "@/lib/queries"
+import { useSessionInfo } from "@/lib/queries"
 import { queryClient } from "@/lib/query"
 import { toastError } from "@/components/toast"
 import { useAppChrome } from "./chrome-context"
 import { CommandPalette } from "./command-palette"
+import { DefaultRequestsBell } from "./default-bell"
+
+// The Devices feature owns the Requests bell (popover with Allow/Deny).
+const RequestsBell = React.lazy(() =>
+  import("@/features/devices").then((module) => ({ default: module.RequestsBell }))
+)
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,8 +79,6 @@ export function TopBar() {
   const chrome = useAppChrome()
   const [paletteOpen, setPaletteOpen] = React.useState(false)
   const session = useSessionInfo()
-  const pending = usePendingRequestsCount()
-  const badge = chrome.badge ?? pending.count
   const initial = session.data?.username ? initials(session.data.username) : "O"
 
   React.useEffect(() => {
@@ -158,25 +161,9 @@ export function TopBar() {
           </button>
 
           {chrome.bell ?? (
-            <Link
-              to="/requests"
-              className="glass relative grid size-11 place-items-center rounded-full text-ink-2 transition-colors hover:bg-ink/6 hover:text-ink"
-              aria-label={
-                badge > 0
-                  ? `Requests, ${badge} waiting`
-                  : "Requests, none waiting"
-              }
-            >
-              <Bell className="size-[18px]" aria-hidden />
-              {badge > 0 ? (
-                <span
-                  aria-hidden
-                  className="absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-[11px] leading-none font-bold text-on-accent"
-                >
-                  {badge > 9 ? "9+" : badge}
-                </span>
-              ) : null}
-            </Link>
+            <React.Suspense fallback={<DefaultRequestsBell />}>
+              <RequestsBell />
+            </React.Suspense>
           )}
 
           <DropdownMenu>

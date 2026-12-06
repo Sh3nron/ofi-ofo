@@ -73,9 +73,24 @@ web/src/features/settings/    settings panes                        (Phase B age
 src/ (server, TypeScript)     backend API changes                   (Phase A backend agent only)
 ```
 
-In Phase B, only edit files inside your own `features/<name>/` folder, plus registering your routes in the
-single marked place in `web/src/app/routes.tsx`. If you need a change to a shared component, do not edit
-it: build what you need locally in your folder and list the request in your final report.
+In Phase B, only edit files inside your own `features/<name>/` folder. Routes are already wired:
+`web/src/app/routes.tsx` lazily imports named page exports from `web/src/features/<name>/index.tsx`
+(currently re-exporting placeholders). Replace those re-exports with your real pages; do not edit
+`routes.tsx`. If you need a change to a shared component, do not edit it: build what you need locally in
+your folder and list the request in your final report.
+
+Phase B ports (each agent uses only its own, so parallel agents don't collide):
+
+| Agent | Gateway port | Vite port | Data dir |
+|---|---|---|---|
+| B1 auth + overview | 7501 | 5181 | `~/.cache/ofo-ux/b1-data` |
+| B2 agents | 7502 | 5182 | `~/.cache/ofo-ux/b2-data` |
+| B3 devices + requests | 7503 | 5183 | `~/.cache/ofo-ux/b3-data` |
+| B4 activity + settings | 7504 | 5184 | `~/.cache/ofo-ux/b4-data` |
+
+Run Vite with `OFO_GATEWAY_PORT=<gateway> OFO_VITE_PORT=<vite> npm --prefix web run dev`.
+`/tmp` is near its quota on this machine: put data dirs, screenshots and temp files under
+`~/.cache/ofo-ux/`, and run root tests with `TMPDIR=~/.cache/ofo-tmp`.
 
 ## Rules
 

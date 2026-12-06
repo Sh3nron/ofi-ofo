@@ -5,3 +5,4 @@ export {
   DeviceDetailPlaceholder as DeviceDetailPage,
   RequestsPlaceholder as RequestsPage,
 } from "@/app/placeholders"
+export { DefaultRequestsBell as RequestsBell } from "@/app/default-bell"
