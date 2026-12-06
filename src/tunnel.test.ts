@@ -171,6 +171,7 @@ function fakeSettings(tunnelEnabled: boolean): GatewaySettings {
     publicUrl: "",
     tools: {},
     logLevel: "info",
+    onboarding: { dismissed: false },
   }
 }
 

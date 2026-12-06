@@ -4,6 +4,7 @@ import {
   WorkspaceApprovalDeniedError,
   type WorkspaceService,
 } from "../../home/workspace.ts"
+import { workspaceRequestViews } from "../../workspace-requests.ts"
 import { fail, json } from "../http.ts"
 import type { Route, RouteContext } from "../http.ts"
 
@@ -109,35 +110,8 @@ export const workspaceRoutes: Route[] = [
       const service = workspaceService(ctx)
       if (!service) return unavailable(ctx)
       try {
-        const home = ctx.app.store.read("home")
-        const keys = ctx.app.store.read("keys")
-        const targetById = new Map(home.targets.map((t) => [t.id, t]))
-        const requests = await service.listRequests()
-        return json({
-          requests: requests.map((request) => {
-            const target = targetById.get(request.targetId)
-            let requestedBy = "Dashboard"
-            if (request.principal.startsWith("key:")) {
-              const keyId = request.principal.slice("key:".length)
-              const key = keys.find((entry) => entry.id === keyId)
-              requestedBy = key ? key.name : "Revoked or removed key"
-            }
-            return {
-              requestId: request.requestId,
-              targetId: request.targetId,
-              targetName:
-                target && target.kind === "workspace" ? target.name : null,
-              hasRoot:
-                target !== undefined &&
-                target.kind === "workspace" &&
-                typeof target.root === "string",
-              message: request.message,
-              requestedBy,
-              createdAt: request.createdAt,
-              expiresAt: request.expiresAt,
-            }
-          }),
-        })
+        const requests = await workspaceRequestViews(ctx.app)
+        return json({ requests })
       } catch (error) {
         return routeError(ctx, error)
       }

@@ -1,11 +1,17 @@
 import type { ServerResponse } from "node:http"
 import type { GatewayDeviceStatus } from "../protocol.ts"
 import type { AuditEntry, TunnelStatus } from "../types.ts"
+import type { WorkspaceRequestView } from "../workspace-requests.ts"
 
 interface DashboardEvents {
   audit: AuditEntry
   status: { devices: GatewayDeviceStatus[] }
   tunnel: TunnelStatus
+  requests: { count: number; requests: WorkspaceRequestView[] }
+  keys: {
+    count: number
+    changed: "created" | "updated" | "revoked" | "restored" | "rotated" | "deleted"
+  }
 }
 
 export class EventHub {
@@ -33,6 +39,17 @@ export class EventHub {
   publish<K extends keyof DashboardEvents>(type: K, data: DashboardEvents[K]): void {
     if (this.#clients.size === 0) return
     this.#broadcast(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`)
+  }
+
+  /** Send one event to a single stream (used for the initial snapshot). */
+  send<K extends keyof DashboardEvents>(
+    res: ServerResponse,
+    type: K,
+    data: DashboardEvents[K]
+  ): void {
+    if (!res.writableEnded) {
+      res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`)
+    }
   }
 
   #broadcast(payload: string): void {

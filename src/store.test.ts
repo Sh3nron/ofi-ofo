@@ -25,7 +25,7 @@ it("loads old state without relay or monitoring fields and preserves the active 
   expect(store.snapshot()).not.toHaveProperty("gateway")
   expect(store.read("settings")).not.toHaveProperty("auditInputs")
   expect(store.read("settings").tools).toEqual({ system_info: false })
-  expect(store.read("sessions")).toEqual([session])
+  expect(store.read("sessions")).toEqual([{ ...session, lastSeenAt: 2 }])
   expect(store.read("setupToken")).toEqual(state.setupToken)
 })
 

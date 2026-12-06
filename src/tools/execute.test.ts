@@ -34,6 +34,7 @@ function settings(): GatewaySettings {
     publicUrl: "",
     tools: {},
     logLevel: "error",
+    onboarding: { dismissed: false },
   }
 }
 
@@ -68,6 +69,7 @@ async function makeHarness(): Promise<Harness> {
     home,
     keys: [],
     sessions: [],
+    devices: { adb: [], homeAssistant: null },
   }
   const seen: Seen[] = []
   const probe: ToolDefinition = {

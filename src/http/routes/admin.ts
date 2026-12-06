@@ -1,7 +1,9 @@
 import { isIP } from "node:net"
+import { pageAudit } from "../../activity.ts"
 import { fail, json } from "../http.ts"
 import type { Route } from "../http.ts"
 import type { AuditQuery, GatewaySettings } from "../../types.ts"
+import { workspaceRequestViews } from "../../workspace-requests.ts"
 
 export type SettingsPatch = Partial<GatewaySettings>
 
@@ -230,7 +232,7 @@ export const adminRoutes: Route[] = [
     method: "GET",
     path: "/api/audit",
     auth: "session",
-    handler(ctx) {
+    async handler(ctx) {
       const query = ctx.url.searchParams
       const auditQuery: AuditQuery = {}
       const limit = parseLimit(query.get("limit"))
@@ -244,7 +246,30 @@ export const adminRoutes: Route[] = [
       else if (ok === "false") auditQuery.ok = false
       const since = parseSince(query.get("since"))
       if (since !== undefined) auditQuery.since = since
-      return json({ entries: ctx.app.audit.recent(auditQuery) })
+      const keyId = query.get("keyId")
+      if (keyId) {
+        if (keyId.length > 100) return fail("Invalid keyId filter.")
+        auditQuery.keyId = keyId
+      }
+      const item = query.get("item")
+      if (item) {
+        if (item.length > 120) return fail("Invalid item filter.")
+        auditQuery.item = item
+      }
+      const before = parseSince(query.get("before"))
+      if (query.get("before") !== null && query.get("before") !== "" && before === undefined) {
+        return fail("Invalid before timestamp.")
+      }
+      const page = await pageAudit(
+        ctx.app.audit.path,
+        ctx.app.audit.recent({ limit: 500 }),
+        auditQuery,
+        {
+          ...(limit !== undefined ? { limit } : {}),
+          ...(before !== undefined ? { before } : {}),
+        }
+      )
+      return json(page)
     },
   },
   {
@@ -265,6 +290,14 @@ export const adminRoutes: Route[] = [
       ctx.res.write(
         `event: hello\ndata: ${JSON.stringify({ version: ctx.app.version })}\n\n`
       )
+      void workspaceRequestViews(ctx.app)
+        .then((requests) => {
+          ctx.app.events.send(ctx.res, "requests", {
+            count: requests.length,
+            requests,
+          })
+        })
+        .catch(() => {})
     },
   },
 ]

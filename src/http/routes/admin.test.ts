@@ -15,6 +15,7 @@ function settings(overrides: Partial<GatewaySettings> = {}): GatewaySettings {
     publicUrl: "",
     tools: {},
     logLevel: "info",
+    onboarding: { dismissed: false },
     ...overrides,
   }
 }

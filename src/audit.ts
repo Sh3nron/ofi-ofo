@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { dirname } from "node:path"
+import { itemMatches, toolGroupId } from "./access-catalog.ts"
 import type { AuditEntry, AuditQuery } from "./types.ts"
 
 const MAX_BYTES = 5 * 1024 * 1024
@@ -24,11 +25,17 @@ export class AuditLog {
   readonly path: string
   #entries: AuditEntry[] = []
   #listeners = new Set<(entry: AuditEntry) => void>()
+  #version = 0
 
   constructor(path: string) {
     this.path = path
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
     this.#loadTail()
+  }
+
+  /** Bumped on every append/clear so cached aggregates can be invalidated. */
+  get version(): number {
+    return this.#version
   }
 
   #loadTail() {
@@ -65,6 +72,7 @@ export class AuditLog {
   }
 
   append(entry: AuditEntry): void {
+    this.#version += 1
     this.#entries.push(entry)
     if (this.#entries.length > MEMORY_LIMIT) {
       this.#entries.splice(0, this.#entries.length - MEMORY_LIMIT)
@@ -90,6 +98,10 @@ export class AuditLog {
       if (query.ok !== undefined && entry.ok !== query.ok) continue
       if (query.since !== undefined && entry.at < query.since) continue
       if (query.keyId !== undefined && entry.keyId !== query.keyId) continue
+      if (query.item !== undefined) {
+        const item = entry.item ?? toolGroupId(entry.tool)
+        if (!itemMatches(item, query.item)) continue
+      }
       if (query.dashboard && (entry.keyId || entry.caller !== "dashboard")) continue
       entries.push(entry)
     }
@@ -103,6 +115,7 @@ export class AuditLog {
 
   /** Truncate the current file (the UI's "clear log" action). */
   clear(): void {
+    this.#version += 1
     writeFileSync(this.path, "", { mode: 0o600 })
     this.#entries = []
   }

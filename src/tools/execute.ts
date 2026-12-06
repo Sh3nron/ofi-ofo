@@ -1,6 +1,7 @@
 import type { App } from "../app.ts"
 import { GATEWAY_MAX_RESULT_BYTES } from "../protocol.ts"
 import { canCall } from "../policy.ts"
+import { auditItemForCall, toolGroupId } from "../access-catalog.ts"
 import { captureAndroid, createHomeAssistantAdapter } from "../home/adapters.ts"
 import { isHomeToolName } from "../home/config.ts"
 import { HomeToolError, type HomeTarget, type WorkspaceAccess } from "../home/contract.ts"
@@ -94,6 +95,9 @@ export async function executeTool(
     via: input.via,
     caller: input.caller.label,
     ...(input.caller.kind === "key" ? { keyId: input.caller.keyId } : {}),
+    item: tool
+      ? auditItemForCall(tool.name, input.arguments, app.store.read("devices").adb)
+      : toolGroupId(input.tool),
     ok: outcome.ok,
     durationMs: Math.round(performance.now() - started),
     ...(outcome.ok ? {} : {

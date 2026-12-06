@@ -30,6 +30,7 @@ import { createTunnel } from "./tunnel.ts"
 import type { Logger, ToolContext, TunnelManager } from "./types.ts"
 import { allTools } from "./tools/index.ts"
 import { ToolRegistry } from "./tools/registry.ts"
+import { workspaceRequestViews } from "./workspace-requests.ts"
 
 export interface App {
   store: JsonStore
@@ -140,7 +141,19 @@ export function createApp(options: AppOptions = {}): App {
         LOCAL_VIDEO_MAX_INPUT_BYTES
       ),
       sweepIntervalMs: 60_000,
+      onRequestsChanged: () => publishRequests(),
     })
+  let workspaceRef: WorkspaceService = workspace
+  function publishRequests(): void {
+    void workspaceRequestViews({ workspace: workspaceRef, store })
+      .then((requests) => {
+        events.publish("requests", { count: requests.length, requests })
+      })
+      .catch(() => {
+        // The requests feed is best effort; the list route retries on demand.
+      })
+  }
+  workspaceRef = workspace
 
   const app: App = {
     store,

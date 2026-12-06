@@ -37,6 +37,7 @@ export function defaultSettings(): GatewaySettings {
     publicUrl: process.env.OFIOFO_PUBLIC_URL?.trim() || "",
     tools: {},
     logLevel: process.env.OFIOFO_LOG_LEVEL === "debug" ? "debug" : "info",
+    onboarding: { dismissed: false },
   }
 }
 
@@ -67,17 +68,21 @@ export function normalizeState(
   const base = defaultState()
   const { auditInputs: _removed, ...settings } = { ...base.settings, ...raw.settings }
   settings.tools = { ...raw.settings?.tools }
+  settings.onboarding = {
+    dismissed: raw.settings?.onboarding?.dismissed === true,
+  }
   return {
     version: 1,
     admin: raw.admin ?? null,
     setupToken: raw.setupToken ?? base.setupToken,
     keys: Array.isArray(raw.keys) ? raw.keys : [],
     sessions: Array.isArray(raw.sessions)
-      ? raw.sessions.map(({ id, hash, createdAt, expiresAt }) => ({
+      ? raw.sessions.map(({ id, hash, createdAt, expiresAt, lastSeenAt }) => ({
           id,
           hash,
           createdAt,
           expiresAt,
+          ...(typeof lastSeenAt === "number" ? { lastSeenAt } : {}),
         }))
       : [],
     devices: {

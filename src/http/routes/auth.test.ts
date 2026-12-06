@@ -41,15 +41,16 @@ describe("isLoopbackAddress", () => {
 describe("parseKeyTools", () => {
   const known = ["system_info", "network_probe"]
 
-  it('accepts "*" and known non-empty lists', () => {
+  it('accepts "*", known lists and the empty list', () => {
     expect(parseKeyTools("*", known)).toBe("*")
     expect(parseKeyTools(["system_info"], known)).toEqual(["system_info"])
+    expect(parseKeyTools([], known)).toEqual([])
   })
 
-  it("rejects empty lists and unknown tools", () => {
-    expect(parseKeyTools([], known)).toBeNull()
+  it("rejects unknown or duplicate tools and non-arrays", () => {
     expect(parseKeyTools(["nope"], known)).toBeNull()
     expect(parseKeyTools([42], known)).toBeNull()
+    expect(parseKeyTools(["system_info", "system_info"], known)).toBeNull()
   })
 })
 

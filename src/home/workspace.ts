@@ -140,6 +140,8 @@ export interface WorkspaceServiceOptions {
   maxArtifactsPerPrincipal?: number
   maxBytesPerPrincipal?: number
   sweepIntervalMs?: number
+  /** Called after a workspace request is created, decided or expires. */
+  onRequestsChanged?: () => void
 }
 
 export interface WorkspaceService {
@@ -439,6 +441,7 @@ class GatewayWorkspaceService implements WorkspaceService {
   readonly #maxPendingTotal: number
   readonly #maxArtifactsPerPrincipal: number
   readonly #maxBytesPerPrincipal: number
+  readonly #onRequestsChanged: (() => void) | undefined
 
   readonly #artifacts = new Map<string, ArtifactRecord>()
   readonly #requests = new Map<string, RequestRecord>()
@@ -497,6 +500,7 @@ class GatewayWorkspaceService implements WorkspaceService {
       options.maxBytesPerPrincipal,
       WORKSPACE_DEFAULT_MAX_BYTES_PER_PRINCIPAL
     )
+    this.#onRequestsChanged = options.onRequestsChanged
     if (options.sweepIntervalMs !== undefined) {
       const interval = positiveInt(options.sweepIntervalMs, 60_000)
       this.#timer = setInterval(() => {
@@ -512,6 +516,14 @@ class GatewayWorkspaceService implements WorkspaceService {
       return Number.isFinite(value) ? value : Date.now()
     } catch {
       return Date.now()
+    }
+  }
+
+  #notifyRequests(): void {
+    try {
+      this.#onRequestsChanged?.()
+    } catch {
+      // A listener must never fail the request operation itself.
     }
   }
 
@@ -615,6 +627,7 @@ class GatewayWorkspaceService implements WorkspaceService {
 
   async #sweep(): Promise<void> {
     const now = this.#now()
+    let requestsChanged = false
     for (const [id, record] of [...this.#artifacts]) {
       if (record.expiresAt <= now) {
         this.#artifacts.delete(id)
@@ -639,6 +652,7 @@ class GatewayWorkspaceService implements WorkspaceService {
     for (const [id, record] of [...this.#requests]) {
       if (record.expiresAt <= now) {
         this.#requests.delete(id)
+        if (record.status === "waiting") requestsChanged = true
         const key = this.#dedupeKey(record.principal, record.targetId, record.message)
         if (this.#dedupe.get(key) === id) this.#dedupe.delete(key)
         await rm(path.join(this.#requestsDir, `${id}.json`), {
@@ -649,6 +663,7 @@ class GatewayWorkspaceService implements WorkspaceService {
         // expiresAt; nothing else to do here.
       }
     }
+    if (requestsChanged) this.#notifyRequests()
   }
 
   #dedupeKey(principal: string, targetId: string, message: string): string {
@@ -857,6 +872,7 @@ class GatewayWorkspaceService implements WorkspaceService {
       this.#dedupe.delete(key)
       throw unavailable()
     }
+    this.#notifyRequests()
     return { requestId: record.requestId, status: "waiting" }
   }
 
@@ -1279,6 +1295,7 @@ class GatewayWorkspaceService implements WorkspaceService {
         const key = this.#dedupeKey(record.principal, record.targetId, record.message)
         if (this.#dedupe.get(key) === record.requestId) this.#dedupe.delete(key)
         await this.#saveRequest(record).catch(() => {})
+        this.#notifyRequests()
         throw new WorkspaceApprovalDeniedError()
       }
 
@@ -1374,6 +1391,7 @@ class GatewayWorkspaceService implements WorkspaceService {
       } catch {
         throw unavailable()
       }
+      this.#notifyRequests()
       return {
         requestId: record.requestId,
         status: "approved" as const,
@@ -1412,6 +1430,7 @@ class GatewayWorkspaceService implements WorkspaceService {
       } catch {
         throw unavailable()
       }
+      this.#notifyRequests()
       return {
         requestId: record.requestId,
         status: "denied" as const,

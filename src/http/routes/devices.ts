@@ -5,6 +5,7 @@ import {
   parseAdbDevices,
   scanAdbDevices,
 } from "../../devices.ts"
+import { buildDeviceSummary } from "../../devices-summary.ts"
 import type { AdbDevice, ExecResult } from "../../types.ts"
 import { fail, json, type Route, type RouteContext } from "../http.ts"
 
@@ -78,6 +79,20 @@ async function runAdb(
   }
 }
 
+/** Parse `adb shell pm list packages -3` output into sorted package names. */
+export function parsePackageList(stdout: string): string[] {
+  const packages = new Set<string>()
+  for (const raw of stdout.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const name = line.startsWith("package:")
+      ? line.slice("package:".length).trim()
+      : line
+    if (PACKAGE_RE.test(name)) packages.add(name)
+  }
+  return [...packages].sort()
+}
+
 export const deviceRoutes: Route[] = [
   {
     method: "GET",
@@ -96,6 +111,14 @@ export const deviceRoutes: Route[] = [
   },
   {
     method: "GET",
+    path: "/api/devices/summary",
+    auth: "session",
+    async handler(ctx) {
+      return json({ devices: await buildDeviceSummary(ctx.app) })
+    },
+  },
+  {
+    method: "GET",
     path: "/api/devices/adb/scan",
     auth: "session",
     async handler(ctx) {
@@ -110,6 +133,36 @@ export const deviceRoutes: Route[] = [
           502
         )
       }
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/devices/adb/:id/packages",
+    auth: "session",
+    async handler(ctx) {
+      const device = ctx.app.ctx.devices.adbDevice(ctx.params.id)
+      if (!device) return fail("Device not found", 404)
+      if (!device.serial) {
+        return fail("Connect this phone first, then load its apps.", 409)
+      }
+      const result = await runAdb(
+        ctx,
+        ["-s", device.serial, "shell", "pm", "list", "packages", "-3"],
+        20_000
+      )
+      if (result.code !== 0 || result.timedOut) {
+        const detail = execOutput(result).split("\n")[0]?.slice(0, 200)
+        return fail(
+          detail ? `adb could not list apps: ${detail}` : "adb could not list apps.",
+          502
+        )
+      }
+      const all = parsePackageList(result.stdout)
+      return json({
+        packages: all.slice(0, 500).map((name) => ({ package: name })),
+        total: all.length,
+        truncated: all.length > 500,
+      })
     },
   },
   {

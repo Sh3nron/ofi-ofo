@@ -151,6 +151,20 @@ describe("local gateway over HTTP", () => {
     const sessionOnly = await fetch(`${tunnel}/v1/tools`, { headers: { cookie } })
     expect(sessionOnly.status).toBe(401)
 
+    for (const path of [
+      "/api/access/catalog",
+      "/api/onboarding",
+      "/api/sessions",
+      "/api/activity/stats?range=24h",
+      "/api/devices/summary",
+      "/api/connect",
+      "/api/audit/export.csv",
+      "/api/keys/key_test/access",
+      "/api/devices/adb/dev_test/packages",
+    ]) {
+      expect((await fetch(tunnel + path, { headers: { cookie } })).status, path).toBe(404)
+    }
+
     const mcp = await fetch(`${tunnel}/mcp`, {
       method: "POST",
       headers: {

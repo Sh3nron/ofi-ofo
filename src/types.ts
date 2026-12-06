@@ -33,6 +33,8 @@ export interface Session {
   hash: string
   createdAt: number
   expiresAt: number
+  /** Last authenticated request, refreshed at most once a minute. */
+  lastSeenAt?: number
 }
 
 export interface AdminAccount {
@@ -81,6 +83,8 @@ export interface GatewaySettings {
   /** Tools turned off in the UI are not advertised or callable. */
   tools: Record<string, boolean>
   logLevel: "debug" | "info" | "warn" | "error"
+  /** The Overview "Get set up" card can be dismissed permanently. */
+  onboarding: { dismissed: boolean }
 }
 
 export interface SetupToken {
@@ -182,6 +186,8 @@ export interface AuditEntry {
   via: "local" | "cloud"
   caller: string
   keyId?: string
+  /** Access catalog item used, e.g. `home:living-tv`; never tool inputs. */
+  item?: string
   ok: boolean
   durationMs: number
   error?: string
@@ -194,6 +200,7 @@ export interface AuditQuery {
   ok?: boolean
   since?: number
   keyId?: string
+  item?: string
   dashboard?: boolean
 }
 

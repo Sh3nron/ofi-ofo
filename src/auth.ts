@@ -14,6 +14,7 @@ export const KEY_PREFIX = "ofo_"
 const SESSION_TTL_MS = 7 * 24 * 3600_000
 const MAX_SESSIONS = 20
 const TOUCH_AFTER_MS = 60_000
+const TOUCH_SESSION_AFTER_MS = 60_000
 
 export function parseCookies(
   header: string | undefined
@@ -69,6 +70,18 @@ export function findSession(
     .read("sessions")
     .find((candidate) => candidate.hash === hash)
   if (!session || isExpired(session)) return null
+  const now = Date.now()
+  if (!session.lastSeenAt || now - session.lastSeenAt > TOUCH_SESSION_AFTER_MS) {
+    try {
+      store.mutate((state) => {
+        const current = state.sessions.find((s) => s.id === session.id)
+        if (current) current.lastSeenAt = now
+      })
+    } catch {
+      // Session activity tracking is best effort; a full disk must not sign
+      // an owner out of a request that is otherwise authorized.
+    }
+  }
   return session
 }
 
@@ -84,6 +97,7 @@ export function createSession(store: StoreApi): {
     hash: sha256(cookie),
     createdAt: now,
     expiresAt: now + SESSION_TTL_MS,
+    lastSeenAt: now,
   }
   store.mutate((state) => {
     state.sessions = [
@@ -97,6 +111,15 @@ export function createSession(store: StoreApi): {
 export function destroySession(store: StoreApi, sessionId: string): void {
   store.mutate((state) => {
     state.sessions = state.sessions.filter((s) => s.id !== sessionId)
+  })
+}
+
+/** Sign out every session except the current one; returns how many were dropped. */
+export function destroyOtherSessions(store: StoreApi, sessionId: string): number {
+  return store.mutate((state) => {
+    const before = state.sessions.length
+    state.sessions = state.sessions.filter((s) => s.id === sessionId)
+    return before - state.sessions.length
   })
 }
 
@@ -147,6 +170,34 @@ export function revokeAgentKey(store: StoreApi, keyId: string): boolean {
     })
   })
   return found
+}
+
+/**
+ * Replace a key's secret without changing its id or grants. The old token
+ * stops verifying as soon as the new hash is stored. Returns `"revoked"` when
+ * the key exists but is revoked, and null when it does not exist.
+ */
+export async function rotateAgentKey(
+  store: StoreApi,
+  keyId: string
+): Promise<{ key: AgentKey; token: string } | "revoked" | null> {
+  const existing = store.read("keys").find((key) => key.id === keyId)
+  if (!existing) return null
+  if (existing.revokedAt) return "revoked"
+  const secret = randomToken(24)
+  const token = `${KEY_PREFIX}${keyId}.${secret}`
+  const hash = await hashSecret(secret)
+  const updated = store.mutate((state) => {
+    const index = state.keys.findIndex((key) => key.id === keyId)
+    if (index < 0) return null
+    if (state.keys[index].revokedAt) return "revoked"
+    const key: AgentKey = { ...state.keys[index], hash }
+    state.keys[index] = key
+    return key
+  })
+  if (updated === "revoked") return "revoked"
+  if (!updated) return null
+  return { key: updated, token }
 }
 
 /** Verify a bearer token. Returns the key on success, null otherwise. */
