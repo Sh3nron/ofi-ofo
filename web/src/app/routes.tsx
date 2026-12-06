@@ -1,21 +1,10 @@
 import { lazy, Suspense, type ComponentType } from "react"
 import { Navigate, Route, Routes } from "react-router"
 import { AppShell } from "./app-shell"
-import {
-  ActivityPlaceholder,
-  AgentDetailPlaceholder,
-  AgentsPlaceholder,
-  DeviceDetailPlaceholder,
-  DevicesPlaceholder,
-  OverviewPlaceholder,
-  RequestsPlaceholder,
-  SettingsPlaceholder,
-  SetupPlaceholder,
-  SignInPlaceholder,
-} from "./placeholders"
 import { EmptyState } from "@/components/empty-state"
 import { Card } from "@/components/card"
 import { Compass } from "lucide-react"
+import { SkeletonPage } from "@/components/skeletons"
 
 // @vite-ignore keeps the development kit out of the production bundle; the
 // route below is only registered when import.meta.env.DEV is true.
@@ -26,6 +15,35 @@ const DevKit = lazy(
       default: ComponentType
     }>
 )
+
+// Each feature owns web/src/features/<name>/index.tsx and exports its pages
+// as named exports. This file is not edited by feature agents.
+const page = <K extends string>(
+  load: () => Promise<Record<K, ComponentType>>,
+  name: K
+) => lazy(() => load().then((module) => ({ default: module[name] })))
+
+const loadAuth = () => import("@/features/auth")
+const loadOverview = () => import("@/features/overview")
+const loadAgents = () => import("@/features/agents")
+const loadDevices = () => import("@/features/devices")
+const loadActivity = () => import("@/features/activity")
+const loadSettings = () => import("@/features/settings")
+
+const SetupPage = page(loadAuth, "SetupPage")
+const SignInPage = page(loadAuth, "SignInPage")
+const OverviewPage = page(loadOverview, "OverviewPage")
+const AgentsPage = page(loadAgents, "AgentsPage")
+const AgentDetailPage = page(loadAgents, "AgentDetailPage")
+const DevicesPage = page(loadDevices, "DevicesPage")
+const DeviceDetailPage = page(loadDevices, "DeviceDetailPage")
+const RequestsPage = page(loadDevices, "RequestsPage")
+const ActivityPage = page(loadActivity, "ActivityPage")
+const SettingsPage = page(loadSettings, "SettingsPage")
+
+function PageFallback() {
+  return <SkeletonPage />
+}
 
 function NotFound() {
   return (
@@ -48,32 +66,28 @@ function NotFound() {
 }
 
 /**
- * Every route is declared here. Feature agents replace their placeholder
- * element and nothing else — no shell or provider edits.
+ * Every route is declared here and lazily loads its feature module.
+ * Feature agents export pages from features/<name>/index.tsx instead of
+ * editing this file.
  */
 export function AppRoutes() {
   return (
     <Routes>
       {/* Auth screens live outside the app shell. */}
-      <Route path="/setup" element={<SetupPlaceholder />} />
-      <Route path="/signin" element={<SignInPlaceholder />} />
+      <Route path="/setup" element={<Suspense fallback={null}><SetupPage /></Suspense>} />
+      <Route path="/signin" element={<Suspense fallback={null}><SignInPage /></Suspense>} />
 
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/overview" replace />} />
-        <Route path="/overview" element={<OverviewPlaceholder />} />
-        <Route path="/agents" element={<AgentsPlaceholder />} />
-        <Route path="/agents/:id" element={<AgentDetailPlaceholder />} />
-        <Route path="/devices" element={<DevicesPlaceholder />} />
-        <Route path="/devices/:id" element={<DeviceDetailPlaceholder />} />
-        <Route path="/requests" element={<RequestsPlaceholder />} />
-        <Route path="/activity" element={<ActivityPlaceholder />} />
-        <Route path="/settings/:pane?" element={<SettingsPlaceholder />} />
+        <Route path="/overview" element={<Suspense fallback={<PageFallback />}><OverviewPage /></Suspense>} />
+        <Route path="/agents" element={<Suspense fallback={<PageFallback />}><AgentsPage /></Suspense>} />
+        <Route path="/agents/:id" element={<Suspense fallback={<PageFallback />}><AgentDetailPage /></Suspense>} />
+        <Route path="/devices" element={<Suspense fallback={<PageFallback />}><DevicesPage /></Suspense>} />
+        <Route path="/devices/:id" element={<Suspense fallback={<PageFallback />}><DeviceDetailPage /></Suspense>} />
+        <Route path="/requests" element={<Suspense fallback={<PageFallback />}><RequestsPage /></Suspense>} />
+        <Route path="/activity" element={<Suspense fallback={<PageFallback />}><ActivityPage /></Suspense>} />
+        <Route path="/settings/:pane?" element={<Suspense fallback={<PageFallback />}><SettingsPage /></Suspense>} />
         <Route path="*" element={<NotFound />} />
-
-        {/* ROUTES: features register below */}
-        {/* Replace the placeholder elements above with the real screens, or
-         * add a new <Route path="…" element={<FeaturePage />} /> here. Import
-         * only from web/src/features/<your-feature>/. */}
       </Route>
 
       {import.meta.env.DEV ? (

@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-const GATEWAY = "http://127.0.0.1:7499"
+const GATEWAY = `http://127.0.0.1:${process.env.OFO_GATEWAY_PORT ?? "7499"}`
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -15,7 +15,8 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: Number(process.env.OFO_VITE_PORT ?? 5173),
+    strictPort: true,
     // Same-origin in development, like production. The dashboard cookie is
     // SameSite=Strict, which still works because the browser sees one origin.
     proxy: {
