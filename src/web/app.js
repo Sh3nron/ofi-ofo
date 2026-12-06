@@ -162,6 +162,27 @@ function bindCopy(buttonId, getText, label) {
   })
 }
 
+function trapDialogFocus(dialog) {
+  if (!dialog) return
+  dialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return
+    const focusable = $$(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      dialog
+    ).filter((el) => el.offsetParent !== null)
+    if (!focusable.length) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  })
+}
+
 /* ── API helper ───────────────────────────────────────────────────── */
 
 const state = {
@@ -170,11 +191,16 @@ const state = {
   overviewPromise: null,
   tunnelStatus: null,
   mcpUrl: null,
+  lanMcpUrl: null,
+  publicUrl: "",
+  tunnelBusy: false,
   tools: [],
   keys: [],
   devices: null,
   deviceStatus: new Map(),
   auditFilters: null,
+  auditEntries: [],
+  auditPage: 1,
   settingsInitial: null,
   homeRevision: null,
   sshAccess: null,
@@ -194,6 +220,11 @@ function handleUnauthorized() {
     } catch {
       /* already closing */
     }
+  }
+  try {
+    sessionStorage.setItem("ofi-ofo:session-expired", "1")
+  } catch {
+    /* storage may be unavailable */
   }
   window.location.reload()
 }
@@ -227,7 +258,9 @@ async function api(path, options) {
     if (
       response.status === 401 &&
       !path.startsWith("/api/login") &&
-      !path.startsWith("/api/setup")
+      !path.startsWith("/api/setup") &&
+      !path.startsWith("/api/password") &&
+      !path.startsWith("/api/session")
     ) {
       handleUnauthorized()
     }
@@ -253,6 +286,13 @@ function deriveMcpUrl(data) {
   ) {
     return status.url.replace(/\/+$/, "") + "/mcp"
   }
+  const publicUrl =
+    (data.settings && data.settings.publicUrl) ||
+    (status && status.publicUrl) ||
+    ""
+  if (typeof publicUrl === "string" && /^https?:\/\//.test(publicUrl)) {
+    return publicUrl.replace(/\/+$/, "") + "/mcp"
+  }
   return null
 }
 
@@ -267,7 +307,15 @@ function normalizeTunnelStatus(data) {
 function setTunnelFrom(data) {
   const status = normalizeTunnelStatus(data)
   if (status) state.tunnelStatus = status
-  const url = deriveMcpUrl(data)
+  const settings = data && data.settings ? data.settings : null
+  if (settings && settings.publicUrl !== undefined) {
+    state.publicUrl = settings.publicUrl || ""
+  }
+  const url =
+    deriveMcpUrl(data) ||
+    (state.publicUrl
+      ? state.publicUrl.replace(/\/+$/, "") + "/mcp"
+      : null)
   if (url) state.mcpUrl = url
   else if (status && status.state !== "online") state.mcpUrl = null
   updateTunnelUI()
@@ -299,7 +347,9 @@ function tunnelDetailText(status) {
   if (status.since) parts.push("Since " + fmtTime(status.since))
   if (status.lastError) parts.push("Last error: " + status.lastError)
   if (status.state === "disabled") {
-    parts.push("Start the tunnel from Settings to publish this gateway.")
+    parts.push(
+      "The tunnel is off. Starting it publishes a key-authenticated MCP URL without opening a port; the dashboard stays private."
+    )
   }
   return parts.join(" · ")
 }
@@ -322,7 +372,16 @@ function updateTunnelUI() {
   const detailEl = $("#tunnel-detail")
   if (detailEl) detailEl.textContent = detail
   const settingsDetailEl = $("#settings-tunnel-detail")
-  if (settingsDetailEl) settingsDetailEl.textContent = detail
+  if (settingsDetailEl) {
+    settingsDetailEl.textContent =
+      detail +
+      (url &&
+      status &&
+      status.state !== "online" &&
+      state.publicUrl
+        ? " The URL below comes from the Public URL setting; the tunnel itself is off."
+        : "")
+  }
 
   const row = $("#tunnel-url-row")
   const urlEl = $("#tunnel-url")
@@ -338,11 +397,12 @@ function updateTunnelUI() {
   }
 
   const connectUrl = $("#connect-mcp-url")
+  const lanUrl = state.lanMcpUrl || window.location.origin + "/mcp"
   if (connectUrl) {
-    connectUrl.textContent = url || "— start the tunnel first —"
+    connectUrl.textContent = url || lanUrl
   }
   const copyBtn = $("#copy-connect-url")
-  if (copyBtn) copyBtn.disabled = !url
+  if (copyBtn) copyBtn.disabled = false
   const copyTunnelBtn = $("#copy-tunnel-url")
   if (copyTunnelBtn) copyTunnelBtn.disabled = !url
   const copySettingsBtn = $("#copy-settings-tunnel-url")
@@ -350,9 +410,28 @@ function updateTunnelUI() {
 
   const note = $("#connect-note")
   if (note) {
+    const tunnelOnline = status && status.state === "online"
     note.textContent = url
-      ? "Your agent reaches this gateway at the URL above, through the tunnel."
-      : "The tunnel is not online, so there is no public URL yet. Start it from Settings → Tunnel."
+      ? tunnelOnline
+        ? "Your agent reaches this gateway at the URL above, through the tunnel."
+        : "Your agent reaches this gateway at the public URL configured in Settings. The tunnel is off, so this depends on your own reverse proxy."
+      : "The URL above works for any device on this LAN. Turn on OpenTunnel in Settings to connect from outside your network."
+  }
+
+  const stateName = status && status.state
+  const busy = state.tunnelBusy
+  const startBtn = $("#tunnel-start-btn")
+  if (startBtn) {
+    startBtn.disabled =
+      busy || stateName === "online" || stateName === "starting"
+  }
+  const stopBtn = $("#tunnel-stop-btn")
+  if (stopBtn) {
+    stopBtn.disabled = busy || !status || stateName === "disabled"
+  }
+  const restartBtn = $("#tunnel-restart-btn")
+  if (restartBtn) {
+    restartBtn.disabled = busy || !status || stateName === "disabled"
   }
 }
 
@@ -468,7 +547,7 @@ function buildToolCheckboxes(container, selected) {
         "label",
         { class: "check-row", for: id },
         input,
-        h("span", { class: "mono", text: tool.name }),
+        toolNameNode(tool.name),
         effectBadge(tool.effect)
       )
     )
@@ -488,6 +567,30 @@ function syncToolCheckboxesDisabled(allCheckbox, container) {
   for (const input of $$(".js-tool-check", container)) {
     input.disabled = disabled
   }
+}
+
+function toolNameNode(name) {
+  const span = h("span", { class: "mono" })
+  const parts = String(name).split("_")
+  parts.forEach((part, index) => {
+    if (index > 0) span.append(h("wbr"))
+    span.append(document.createTextNode(part + (index < parts.length - 1 ? "_" : "")))
+  })
+  return span
+}
+
+function updateToolsPicker(allCheckbox, wrap, summary) {
+  const all = Boolean(allCheckbox && allCheckbox.checked)
+  const selected = wrap ? $$(".js-tool-check", wrap).filter((i) => i.checked).length : 0
+  if (wrap) wrap.hidden = all
+  if (summary) {
+    summary.textContent = all
+      ? "All " + state.tools.length + " tools are allowed."
+      : selected === 0
+        ? "No tools selected yet."
+        : selected + (selected === 1 ? " tool selected." : " tools selected.")
+  }
+  syncToolCheckboxesDisabled(allCheckbox, wrap)
 }
 
 /* ── Agents ───────────────────────────────────────────────────────── */
@@ -614,7 +717,11 @@ async function renderAgents() {
       $("#key-tools-list"),
       state.tools.length ? new Set(state.tools.map((t) => t.name)) : new Set()
     )
-    syncToolCheckboxesDisabled($("#key-all-tools"), $("#key-tools-list"))
+    updateToolsPicker(
+      $("#key-all-tools"),
+      $("#key-tools-wrap"),
+      $("#key-tools-summary")
+    )
     setLoading("agents", false)
   } catch (error) {
     setLoading("agents", false)
@@ -638,7 +745,11 @@ function openEditKey(key) {
     key.tools === "*" ? "*" : new Set(Array.isArray(key.tools) ? key.tools : [])
   buildToolCheckboxes($("#edit-key-tools"), selected)
   $("#edit-key-all").checked = key.tools === "*"
-  syncToolCheckboxesDisabled($("#edit-key-all"), $("#edit-key-tools"))
+  updateToolsPicker(
+    $("#edit-key-all"),
+    $("#edit-key-tools-wrap"),
+    $("#edit-key-tools-summary")
+  )
   const dialog = $("#key-dialog")
   if (!dialog.open) dialog.showModal()
   $("#edit-key-name").focus()
@@ -851,6 +962,16 @@ async function renderDevicesScreen() {
   }
 }
 
+function friendlyDeviceError(error) {
+  const message = error instanceof Error ? error.message : String(error)
+  if (/adb|platform-tools|ENOENT|not found|command not found/i.test(message)) {
+    return new Error(
+      "Android tools (adb) are not available on this gateway. Install Android platform tools, then try again."
+    )
+  }
+  return error instanceof Error ? error : new Error(message)
+}
+
 function parseHostPort(serial) {
   if (typeof serial !== "string") return null
   const idx = serial.lastIndexOf(":")
@@ -975,39 +1096,64 @@ async function renderToolsScreen() {
           toggle.disabled = false
         }
       })
-      list.append(
+      const row = h(
+        "div",
+        { class: "tool-row" },
         h(
           "div",
-          { class: "tool-row" },
+          { class: "tool-main" },
           h(
-            "div",
-            { class: "tool-main" },
-            h(
-              "p",
-              {},
-              h("span", { class: "tool-name mono", text: tool.name }),
-              " ",
-              h("span", { text: tool.title || "" })
-            ),
-            tool.description
-              ? h("p", { class: "tool-desc", text: tool.description })
-              : null
+            "p",
+            {},
+            h("span", { class: "tool-name mono", text: tool.name }),
+            " ",
+            h("span", { text: tool.title || "" })
           ),
-          effectBadge(tool.effect),
-          h(
-            "label",
-            { class: "tool-toggle", for: toggleId },
-            toggle,
-            stateLabel
-          )
+          tool.description
+            ? h("p", { class: "tool-desc", text: tool.description })
+            : null
+        ),
+        effectBadge(tool.effect),
+        h(
+          "label",
+          { class: "tool-toggle", for: toggleId },
+          toggle,
+          stateLabel
         )
       )
+      row.dataset.toolSearch = [tool.name, tool.title, tool.description]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+      list.append(row)
     }
+    applyToolFilter()
     setLoading("tools", false)
   } catch (error) {
     setLoading("tools", false)
     toastError(error)
   }
+}
+
+function applyToolFilter() {
+  const list = $("#tools-list")
+  if (!list) return
+  const query = ($("#tools-filter").value || "").trim().toLowerCase()
+  const rows = $$(".tool-row", list)
+  let shown = 0
+  for (const row of rows) {
+    const match = !query || row.dataset.toolSearch.includes(query)
+    row.hidden = !match
+    if (match) shown += 1
+  }
+  const total = rows.length
+  $("#tools-count").textContent = query
+    ? shown + " of " + total + (total === 1 ? " tool" : " tools")
+    : total + (total === 1 ? " tool" : " tools") + " · " +
+      $$(".badge-warn", list).length + " write"
+  $("#tools-no-match").hidden =
+    shown > 0 || total === 0 || !query
+  $("#tools-empty").hidden = total > 0
 }
 
 /* ── Audit ────────────────────────────────────────────────────────── */
@@ -1040,7 +1186,8 @@ function buildAuditRow(entry) {
   )
 }
 
-const AUDIT_LIMIT = 200
+const AUDIT_LIMIT = 500
+const AUDIT_PAGE_SIZE = 50
 
 function auditMatchesFilters(entry, filters) {
   const tool = filters.get("tool")
@@ -1053,6 +1200,40 @@ function auditMatchesFilters(entry, filters) {
   return true
 }
 
+function renderAuditPage() {
+  const entries = state.auditEntries || []
+  const total = entries.length
+  const pages = Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE))
+  state.auditPage = Math.min(Math.max(1, state.auditPage || 1), pages)
+  const start = (state.auditPage - 1) * AUDIT_PAGE_SIZE
+  const slice = entries.slice(start, start + AUDIT_PAGE_SIZE)
+  const body = $("#audit-body")
+  body.replaceChildren(...slice.map(buildAuditRow))
+  $("#audit-table-wrap").hidden = total === 0
+  const filtered = ["tool", "via", "ok"].some((key) =>
+    Boolean(state.auditFilters && state.auditFilters.get(key))
+  )
+  $("#audit-empty").textContent = filtered
+    ? "No audit entries match these filters."
+    : "No tool calls yet. Audit entries appear here as agents use the gateway."
+  $("#audit-empty").hidden = total !== 0
+  $("#audit-pager").hidden = total <= AUDIT_PAGE_SIZE
+  $("#audit-count").textContent =
+    total === 0
+      ? ""
+      : "Showing " +
+        (start + 1) +
+        "–" +
+        (start + slice.length) +
+        " of " +
+        total +
+        (total === 1 ? " entry" : " entries") +
+        (total >= AUDIT_LIMIT ? " (latest " + AUDIT_LIMIT + ")" : "")
+  $("#audit-page-info").textContent = "Page " + state.auditPage + " of " + pages
+  $("#audit-prev").disabled = state.auditPage <= 1
+  $("#audit-next").disabled = state.auditPage >= pages
+}
+
 async function loadAudit() {
   const params = new URLSearchParams({ limit: String(AUDIT_LIMIT) })
   const tool = $("#audit-filter-tool").value.trim()
@@ -1062,22 +1243,25 @@ async function loadAudit() {
   if (via) params.set("via", via)
   if (ok) params.set("ok", ok)
   const data = await api("/api/audit?" + params.toString())
-  const entries = Array.isArray(data.entries) ? data.entries : []
-  const body = $("#audit-body")
-  body.replaceChildren(...entries.map(buildAuditRow))
+  state.auditEntries = Array.isArray(data.entries) ? data.entries : []
+  state.auditPage = 1
   state.auditFilters = params
-  updateAuditCount(body.rows.length)
+  renderAuditPage()
 }
 
-function updateAuditCount(count) {
-  $("#audit-table-wrap").hidden = count === 0
-  $("#audit-empty").hidden = count !== 0
-  $("#audit-count").textContent = count + (count === 1 ? " entry" : " entries")
+function populateAuditTools() {
+  const list = $("#audit-tool-options")
+  if (!list || !state.tools.length) return
+  list.replaceChildren(
+    ...state.tools.map((tool) => h("option", { value: tool.name }))
+  )
 }
 
 async function renderAuditScreen() {
   $("#audit-loading").hidden = false
   try {
+    if (!state.tools.length) await loadTools().catch(() => {})
+    populateAuditTools()
     await loadAudit()
   } catch (error) {
     toastError(error)
@@ -1163,7 +1347,7 @@ function buildWorkspaceRequestCard(request) {
     type: "button",
     text: "Deny",
   })
-  const buttons = [uploadBtn, pathBtn, denyBtn]
+  const buttons = [uploadBtn, ...(request.hasRoot ? [pathBtn] : []), denyBtn]
   const setBusy = (busy) => {
     for (const btn of buttons) btn.disabled = busy
   }
@@ -1272,7 +1456,7 @@ function buildWorkspaceRequestCard(request) {
           pathInput
         )
       : null,
-    h("div", { class: "device-actions" }, uploadBtn, pathBtn, denyBtn)
+    h("div", { class: "device-actions" }, uploadBtn, ...(request.hasRoot ? [pathBtn] : []), denyBtn)
   )
 }
 
@@ -1293,7 +1477,7 @@ async function loadWorkspaceRequests() {
 
 /* ── Settings ─────────────────────────────────────────────────────── */
 
-const RESTART_FIELDS = ["bind", "port", "tunnelPort", "tunnelRoute"]
+const RESTART_FIELDS = ["bind", "port", "tunnelPort", "tunnelRoute", "logLevel"]
 
 function readSettingsForm() {
   return {
@@ -1319,6 +1503,13 @@ function fillSettingsForm(settings) {
   }
   if (settings.publicUrl !== undefined) {
     $("#settings-public-url").value = settings.publicUrl || ""
+    state.publicUrl = settings.publicUrl || ""
+    const derived = deriveMcpUrl({ settings })
+    if (derived) state.mcpUrl = derived
+    else if (!state.tunnelStatus || state.tunnelStatus.state !== "online") {
+      state.mcpUrl = null
+    }
+    updateTunnelUI()
   }
   if (settings.tunnelEnabled !== undefined) {
     $("#settings-tunnel-enabled").checked = Boolean(settings.tunnelEnabled)
@@ -1392,25 +1583,64 @@ async function loadDesktopDevices() {
   const { devices } = await api("/api/desktop/devices")
   const container = $("#desktop-devices")
   container.replaceChildren()
-  if (!devices.length) container.textContent = "No desktops paired."
+  if (!devices.length) {
+    container.textContent = "No desktops paired yet."
+    return
+  }
   for (const device of devices) {
-    const row = document.createElement("div")
-    const description = document.createElement("p")
-    description.textContent = `${device.name} (${device.id}) — ` +
-      (device.share ? `${device.share.mode} share for ${device.share.keyId}` : device.paired ? "paired, not sharing" : "awaiting pairing")
-    row.append(description)
-    const actions = document.createElement("div")
-    actions.className = "btn-row"
+    const row = h("div", { class: "desktop-device" })
+    const description = h("div", { class: "desktop-device-main" })
+    description.append(
+      h("p", { class: "device-name", text: device.name }),
+      h("p", {
+        class: "device-meta",
+        text:
+          device.id +
+          " · " +
+          (device.share
+            ? device.share.mode + " share for " + device.share.keyId
+            : device.paired
+              ? "paired, not sharing"
+              : "awaiting pairing"),
+      })
+    )
+    const badge = h("span", {
+      class:
+        "badge " +
+        (device.share
+          ? "badge-online"
+          : device.paired
+            ? "badge-accent"
+            : "badge-warn"),
+      text: device.share ? "Sharing" : device.paired ? "Paired" : "Awaiting",
+    })
+    const actions = h("div", { class: "btn-row" })
     const addAction = (label, path, method, confirmation) => {
-      const button = document.createElement("button")
-      button.type = "button"
-      button.className = "btn btn-small"
-      button.textContent = label
+      const button = h("button", {
+        class: "btn btn-small" + (confirmation ? " btn-danger-ghost" : ""),
+        type: "button",
+        text: label,
+      })
       button.addEventListener("click", async () => {
-        if (confirmation && !window.confirm(confirmation)) return
+        if (confirmation) {
+          const ok = await confirmAction({
+            title: confirmation.title,
+            message: confirmation.message,
+            confirmLabel: confirmation.confirmLabel,
+            danger: true,
+          })
+          if (!ok) return
+        }
         button.disabled = true
         try {
           await api(path, { method })
+          toast(
+            method === "DELETE"
+              ? label === "Cancel pairing"
+                ? "Desktop pairing cancelled."
+                : "Desktop pairing revoked."
+              : "Desktop share ended."
+          )
           await loadDesktopDevices()
         } catch (error) {
           toastError(error)
@@ -1421,8 +1651,36 @@ async function loadDesktopDevices() {
       actions.append(button)
     }
     const path = "/api/desktop/devices/" + encodeURIComponent(device.id)
-    if (device.share) addAction("End share", path + "/release", "POST")
-    addAction("Revoke pairing", path, "DELETE", `Revoke desktop pairing for ${device.name}?`)
+    if (device.share) {
+      addAction("End share", path + "/release", "POST", {
+        title: "End desktop share",
+        message:
+          "End the share on “" +
+          device.name +
+          "”? The agent loses access immediately; the workstation can start a new share.",
+        confirmLabel: "End share",
+      })
+    }
+    addAction(
+      device.paired ? "Revoke pairing" : "Cancel pairing",
+      path,
+      "DELETE",
+      {
+        title: device.paired
+          ? "Revoke desktop pairing"
+          : "Cancel desktop pairing",
+        message: device.paired
+          ? "Revoke the pairing for “" +
+            device.name +
+            "”? That workstation must pair again with a new code."
+          : "Cancel the pairing code for “" +
+            device.name +
+            "”? The workstation will need a new code.",
+        confirmLabel: device.paired ? "Revoke pairing" : "Cancel pairing",
+      }
+    )
+
+    row.append(h("div", { class: "desktop-device-head" }, description, badge))
     row.append(actions)
     container.append(row)
   }
@@ -1470,17 +1728,12 @@ async function sshAccessAction(action) {
 }
 
 async function tunnelAction(action) {
-  const buttons = {
-    start: $("#tunnel-start-btn"),
-    stop: $("#tunnel-stop-btn"),
-    restart: $("#tunnel-restart-btn"),
-  }
-  const active = buttons[action]
-  if (active) active.disabled = true
+  if (state.tunnelBusy) return
+  state.tunnelBusy = true
+  updateTunnelUI()
   try {
     const data = await api("/api/tunnel/" + action, { method: "POST" })
-    if (data && data.status) setTunnelFrom(data)
-    else setTunnelFrom(data)
+    setTunnelFrom(data)
     if (action === "stop") {
       $("#settings-tunnel-enabled").checked = false
       toast("Tunnel stopped.")
@@ -1495,7 +1748,8 @@ async function tunnelAction(action) {
   } catch (error) {
     toastError(error)
   } finally {
-    if (active) active.disabled = false
+    state.tunnelBusy = false
+    updateTunnelUI()
   }
 }
 
@@ -1517,11 +1771,9 @@ function handleAuditEvent(entry) {
   }
   if (state.screen !== "audit" || !state.auditFilters) return
   if (!auditMatchesFilters(entry, state.auditFilters)) return
-  const body = $("#audit-body")
-  if (!body) return
-  body.prepend(buildAuditRow(entry))
-  if (body.rows.length > AUDIT_LIMIT) body.deleteRow(-1)
-  updateAuditCount(body.rows.length)
+  state.auditEntries.unshift(entry)
+  if (state.auditEntries.length > AUDIT_LIMIT) state.auditEntries.pop()
+  renderAuditPage()
 }
 
 function handleStatusEvent(payload) {
@@ -1600,11 +1852,40 @@ function currentRoute() {
   return SCREENS[raw] ? raw : "overview"
 }
 
-function closeMobileNav() {
+const mobileNavQuery = window.matchMedia("(max-width: 900px)")
+
+function updateMobileNav() {
   const shell = $("#app-view")
-  if (shell) shell.classList.remove("nav-open")
+  const sidebar = $("#sidebar")
+  const scrim = $("#nav-scrim")
   const btn = $("#menu-btn")
-  if (btn) btn.setAttribute("aria-expanded", "false")
+  const mobile = mobileNavQuery.matches
+  if (!mobile && shell && shell.classList.contains("nav-open")) {
+    shell.classList.remove("nav-open")
+  }
+  const open = Boolean(shell && shell.classList.contains("nav-open")) && mobile
+  if (sidebar) {
+    sidebar.inert = mobile && !open
+    if (mobile) sidebar.setAttribute("aria-hidden", String(!open))
+    else sidebar.removeAttribute("aria-hidden")
+  }
+  if (scrim) scrim.hidden = !open
+  if (btn) btn.setAttribute("aria-expanded", String(open))
+}
+
+function setMobileNav(open, focusMenu) {
+  const shell = $("#app-view")
+  const mobile = mobileNavQuery.matches
+  if (shell) shell.classList.toggle("nav-open", Boolean(open) && mobile)
+  updateMobileNav()
+  if (!open && focusMenu) {
+    const btn = $("#menu-btn")
+    if (btn) btn.focus()
+  }
+}
+
+function closeMobileNav(focusMenu) {
+  setMobileNav(false, focusMenu)
 }
 
 function route() {
@@ -1620,7 +1901,10 @@ function route() {
   $("#screen-title").textContent = SCREENS[name].title
   $("#screen-announcer").textContent = SCREENS[name].title
   document.title = SCREENS[name].title + " — OFI OFO"
-  closeMobileNav()
+  closeMobileNav(false)
+  window.scrollTo(0, 0)
+  const main = $("#main")
+  if (main) main.focus({ preventScroll: true })
   void SCREENS[name].render()
 }
 
@@ -1639,6 +1923,8 @@ function showAuth(which, setupToken) {
   $("#auth-view").hidden = false
   $("#setup-card").hidden = which !== "setup"
   $("#login-card").hidden = which !== "login"
+  setFormError("setup-error", "")
+  setFormError("login-error", "")
   if (which === "setup") {
     const tokenInput = $("#setup-token")
     if (setupToken) {
@@ -1651,6 +1937,14 @@ function showAuth(which, setupToken) {
     }
     $("#setup-token").focus()
   } else {
+    $("#login-password").value = ""
+    if (sessionStorage.getItem("ofi-ofo:session-expired") === "1") {
+      sessionStorage.removeItem("ofi-ofo:session-expired")
+      setFormError(
+        "login-error",
+        "Your session expired. Sign in again to continue."
+      )
+    }
     $("#login-username").focus()
   }
 }
@@ -1658,10 +1952,14 @@ function showAuth(which, setupToken) {
 async function enterApp() {
   const session = await api("/api/session")
   state.username = session.username || ""
+  state.lanMcpUrl = window.location.origin.replace(/\/+$/, "") + "/mcp"
+  state.unauthorizedHandled = false
+  sessionStorage.removeItem("ofi-ofo:session-expired")
   $("#session-username").textContent = state.username
   $("#boot").hidden = true
   $("#auth-view").hidden = true
   $("#app-view").hidden = false
+  updateMobileNav()
   connectEvents()
   // Fill counts/tunnel right away; the overview screen reuses this load.
   void loadOverview().catch(() => {})
@@ -1683,21 +1981,43 @@ function bindEvents() {
   $("#setup-form").addEventListener("submit", async (event) => {
     event.preventDefault()
     setFormError("setup-error", "")
+    const submitBtn = event.target.querySelector('[type="submit"]')
     const token = $("#setup-token").value.trim()
     const username = $("#setup-username").value.trim()
     const password = $("#setup-password").value
     const confirm = $("#setup-confirm").value
-    if (!token) return setFormError("setup-error", "Enter the setup token.")
-    if (!username) return setFormError("setup-error", "Enter a username.")
+    if (!token) {
+      setFormError("setup-error", "Enter the setup token.")
+      $("#setup-token").focus()
+      return
+    }
+    if (!username) {
+      setFormError("setup-error", "Choose a username.")
+      $("#setup-username").focus()
+      return
+    }
+    if (!/^[a-zA-Z0-9._-]{2,40}$/.test(username)) {
+      setFormError(
+        "setup-error",
+        "Username must be 2–40 characters: letters, numbers, dots, underscores or hyphens."
+      )
+      $("#setup-username").focus()
+      return
+    }
     if (password.length < 10) {
-      return setFormError(
+      setFormError(
         "setup-error",
         "Password must be at least 10 characters."
       )
+      $("#setup-password").focus()
+      return
     }
     if (password !== confirm) {
-      return setFormError("setup-error", "Passwords do not match.")
+      setFormError("setup-error", "Passwords do not match.")
+      $("#setup-confirm").focus()
+      return
     }
+    if (submitBtn) submitBtn.disabled = true
     try {
       await api("/api/setup", {
         method: "POST",
@@ -1707,14 +2027,24 @@ function bindEvents() {
     } catch (error) {
       setFormError("setup-error", error.message)
       toastError(error)
+    } finally {
+      if (submitBtn) submitBtn.disabled = false
     }
   })
 
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault()
     setFormError("login-error", "")
+    const submitBtn = event.target.querySelector('[type="submit"]')
     const username = $("#login-username").value.trim()
     const password = $("#login-password").value
+    if (!username || !password) {
+      setFormError("login-error", "Enter your username and password.")
+      if (!username) $("#login-username").focus()
+      else $("#login-password").focus()
+      return
+    }
+    if (submitBtn) submitBtn.disabled = true
     try {
       await api("/api/login", {
         method: "POST",
@@ -1724,6 +2054,8 @@ function bindEvents() {
     } catch (error) {
       setFormError("login-error", error.message)
       toastError(error)
+    } finally {
+      if (submitBtn) submitBtn.disabled = false
     }
   })
 
@@ -1732,20 +2064,33 @@ function bindEvents() {
 
   $("#menu-btn").addEventListener("click", () => {
     const shell = $("#app-view")
-    const open = shell.classList.toggle("nav-open")
-    $("#menu-btn").setAttribute("aria-expanded", String(open))
-  })
-  $("#sidebar").addEventListener("click", (event) => {
-    if (event.target.closest && event.target.closest(".nav-link")) {
-      closeMobileNav()
+    const opening = !shell.classList.contains("nav-open")
+    setMobileNav(opening)
+    if (opening && mobileNavQuery.matches) {
+      const first = $(".nav-link")
+      if (first) first.focus()
     }
   })
+  $("#nav-scrim").addEventListener("click", () => closeMobileNav(true))
+  $("#sidebar").addEventListener("click", (event) => {
+    if (event.target.closest && event.target.closest(".nav-link")) {
+      closeMobileNav(false)
+    }
+  })
+  mobileNavQuery.addEventListener("change", updateMobileNav)
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMobileNav()
+    if (event.key === "Escape") {
+      const shell = $("#app-view")
+      if (shell && shell.classList.contains("nav-open")) closeMobileNav(true)
+    }
   })
 
   bindCopy("copy-tunnel-url", () => state.mcpUrl, "MCP URL copied.")
-  bindCopy("copy-connect-url", () => state.mcpUrl, "MCP URL copied.")
+  bindCopy(
+    "copy-connect-url",
+    () => state.mcpUrl || state.lanMcpUrl || window.location.origin + "/mcp",
+    "MCP URL copied."
+  )
   bindCopy("copy-settings-tunnel-url", () => state.mcpUrl, "MCP URL copied.")
   bindCopy(
     "copy-token-btn",
@@ -1754,13 +2099,47 @@ function bindEvents() {
   )
   $("#token-close-btn").addEventListener("click", () => {
     $("#token-dialog").close()
+    $("#token-value").textContent = ""
+    $("#token-key-name").textContent = ""
+    const nameInput = $("#key-name")
+    if (nameInput) nameInput.focus()
     void loadKeys().catch(toastError)
   })
+  $("#token-dialog").addEventListener("cancel", (event) => {
+    event.preventDefault()
+    toast(
+      "Copy the token first, then choose Done. It cannot be shown again.",
+      "warn"
+    )
+  })
+  trapDialogFocus($("#token-dialog"))
+  trapDialogFocus($("#key-dialog"))
+  trapDialogFocus($("#confirm-dialog"))
 
   /* Agents */
   $("#key-all-tools").addEventListener("change", () => {
-    syncToolCheckboxesDisabled($("#key-all-tools"), $("#key-tools-list"))
+    updateToolsPicker(
+      $("#key-all-tools"),
+      $("#key-tools-wrap"),
+      $("#key-tools-summary")
+    )
   })
+  for (const [allId, wrapId, summaryId, selectAllId, selectNoneId] of [
+    ["#key-all-tools", "#key-tools-wrap", "#key-tools-summary", "#key-tools-select-all", "#key-tools-select-none"],
+    ["#edit-key-all", "#edit-key-tools-wrap", "#edit-key-tools-summary", "#edit-key-tools-select-all", "#edit-key-tools-select-none"],
+  ]) {
+    $(selectAllId).addEventListener("click", () => {
+      for (const input of $$(".js-tool-check", $(wrapId))) input.checked = true
+      updateToolsPicker($(allId), $(wrapId), $(summaryId))
+    })
+    $(selectNoneId).addEventListener("click", () => {
+      for (const input of $$(".js-tool-check", $(wrapId))) input.checked = false
+      updateToolsPicker($(allId), $(wrapId), $(summaryId))
+    })
+    $(wrapId).addEventListener("change", () => {
+      updateToolsPicker($(allId), $(wrapId), $(summaryId))
+    })
+  }
   $("#key-create-form").addEventListener("submit", async (event) => {
     event.preventDefault()
     const name = $("#key-name").value.trim()
@@ -1792,7 +2171,11 @@ function bindEvents() {
         $("#key-tools-list"),
         new Set(state.tools.map((t) => t.name))
       )
-      syncToolCheckboxesDisabled($("#key-all-tools"), $("#key-tools-list"))
+      updateToolsPicker(
+        $("#key-all-tools"),
+        $("#key-tools-wrap"),
+        $("#key-tools-summary")
+      )
       openTokenDialog(data.key, data.token)
       await loadKeys()
     } catch (error) {
@@ -1802,9 +2185,6 @@ function bindEvents() {
     }
   })
 
-  $("#edit-key-all").addEventListener("change", () => {
-    syncToolCheckboxesDisabled($("#edit-key-all"), $("#edit-key-tools"))
-  })
   $("#key-dialog-cancel").addEventListener("click", () => {
     $("#key-dialog").close()
   })
@@ -1869,7 +2249,7 @@ function bindEvents() {
       $("#adb-host").value = ""
       await loadDevices()
     } catch (error) {
-      toastError(error)
+      toastError(friendlyDeviceError(error))
     } finally {
       if (submit) submit.disabled = false
     }
@@ -1927,7 +2307,7 @@ function bindEvents() {
       $("#pair-name").value = ""
       await loadDevices()
     } catch (error) {
-      toastError(error)
+      toastError(friendlyDeviceError(error))
     } finally {
       if (submit) submit.disabled = false
     }
@@ -1942,7 +2322,7 @@ function bindEvents() {
       const data = await api("/api/devices/adb/scan")
       renderScanResults(Array.isArray(data.devices) ? data.devices : [])
     } catch (error) {
-      toastError(error)
+      toastError(friendlyDeviceError(error))
     } finally {
       btn.disabled = false
       btn.textContent = original
@@ -1992,6 +2372,7 @@ function bindEvents() {
   })
 
   /* Audit */
+  $("#tools-filter").addEventListener("input", applyToolFilter)
   $("#audit-filter-form").addEventListener("submit", async (event) => {
     event.preventDefault()
     $("#audit-loading").hidden = false
@@ -2004,6 +2385,18 @@ function bindEvents() {
     }
   })
 
+  $("#audit-prev").addEventListener("click", () => {
+    if (state.auditPage > 1) {
+      state.auditPage -= 1
+      renderAuditPage()
+      $("#audit-table-wrap").scrollIntoView({ block: "nearest" })
+    }
+  })
+  $("#audit-next").addEventListener("click", () => {
+    state.auditPage += 1
+    renderAuditPage()
+    $("#audit-table-wrap").scrollIntoView({ block: "nearest" })
+  })
   $("#audit-clear-btn").addEventListener("click", async () => {
     const confirmed = await confirmAction({
       title: "Clear audit log",
@@ -2014,8 +2407,9 @@ function bindEvents() {
     if (!confirmed) return
     try {
       await api("/api/audit", { method: "DELETE" })
-      $("#audit-body").replaceChildren()
-      updateAuditCount(0)
+      state.auditEntries = []
+      state.auditPage = 1
+      renderAuditPage()
       toast("Audit log cleared.")
     } catch (error) {
       toastError(error)
@@ -2026,16 +2420,23 @@ function bindEvents() {
   $("#desktop-refresh").addEventListener("click", () => void loadDesktopDevices().catch(toastError))
   $("#desktop-pair-form").addEventListener("submit", async (event) => {
     event.preventDefault()
+    const name = $("#desktop-name").value.trim()
+    if (!name) {
+      toast("Give the workstation a name first.", "error")
+      $("#desktop-name").focus()
+      return
+    }
     const submit = event.target.querySelector('[type="submit"]')
     submit.disabled = true
     const output = $("#desktop-pair-result")
     output.textContent = ""
     try {
       const { pairCode, expiresAt } = await api("/api/desktop/pair", {
-        method: "POST", body: { name: $("#desktop-name").value },
+        method: "POST", body: { name },
       })
       const message = `Enter this one-time code on the workstation before ${new Date(expiresAt).toLocaleTimeString()}: ${pairCode}`
       output.textContent = message
+      $("#desktop-name").value = ""
       window.setTimeout(() => {
         if (output.textContent === message) output.textContent = ""
       }, Math.max(0, expiresAt - Date.now()))
@@ -2103,9 +2504,18 @@ function bindEvents() {
     event.preventDefault()
     const field = $("#ssh-credential-file")
     const file = field.files[0]
-    field.value = ""
     const id = $("#ssh-credential-login").value
-    if (!file || !id) return
+    if (!id) {
+      toast("Choose a saved login profile first.", "error")
+      $("#ssh-credential-login").focus()
+      return
+    }
+    if (!file) {
+      toast("Choose an OpenSSH Ed25519 private key file first.", "error")
+      field.focus()
+      return
+    }
+    field.value = ""
     void sshAccessAction(async () => {
       if (file.size > 8192) throw new Error("The SSH private key file must be at most 8 KiB.")
       if (state.sshAccess.credentials.some(({ targetId, present }) => targetId === id && present) &&
@@ -2164,7 +2574,7 @@ function bindEvents() {
       if (data.restartRequired) {
         updateRestartNote(true)
         toast(
-          "Settings saved. Restart required for listener changes to take effect.",
+          "Settings saved. Restart the gateway for these changes to take effect.",
           "warn"
         )
       } else {

@@ -12,7 +12,7 @@
     <div id="boot" class="boot" role="status">Loading…</div>
 
     <!-- ── Auth ─────────────────────────────────────────────────────── -->
-    <div id="auth-view" class="auth-view" hidden>
+    <div id="auth-view" class="auth-view" role="main" hidden>
       <div class="auth-brand">
         <svg
           class="brand-mark"
@@ -20,7 +20,16 @@
           aria-hidden="true"
           focusable="false"
         >
-          <rect x="4" y="4" width="56" height="56" rx="14" fill="#0f1e2e" />
+          <rect
+            x="4"
+            y="4"
+            width="56"
+            height="56"
+            rx="14"
+            fill="#0f1e2e"
+            stroke="#35c4ab"
+            stroke-width="2"
+          />
           <circle cx="20" cy="44" r="5" fill="#35c4ab" />
           <circle cx="32" cy="20" r="5" fill="#35c4ab" />
           <circle cx="44" cy="44" r="5" fill="#35c4ab" />
@@ -70,8 +79,13 @@
               name="username"
               type="text"
               autocomplete="username"
+              aria-describedby="setup-username-hint"
+              spellcheck="false"
               required
             />
+            <p id="setup-username-hint" class="hint">
+              2–40 characters: letters, numbers, dots, underscores or hyphens.
+            </p>
           </div>
           <div class="field">
             <label for="setup-password">Password</label>
@@ -80,9 +94,12 @@
               name="password"
               type="password"
               autocomplete="new-password"
+              aria-describedby="setup-password-hint"
               required
             />
-            <p class="hint">At least 10 characters.</p>
+            <p id="setup-password-hint" class="hint">
+              At least 10 characters.
+            </p>
           </div>
           <div class="field">
             <label for="setup-confirm">Confirm password</label>
@@ -147,7 +164,16 @@
             aria-hidden="true"
             focusable="false"
           >
-            <rect x="4" y="4" width="56" height="56" rx="14" fill="#0f1e2e" />
+            <rect
+              x="4"
+              y="4"
+              width="56"
+              height="56"
+              rx="14"
+              fill="#0f1e2e"
+              stroke="#35c4ab"
+              stroke-width="2"
+            />
             <circle cx="20" cy="44" r="5" fill="#35c4ab" />
             <circle cx="32" cy="20" r="5" fill="#35c4ab" />
             <circle cx="44" cy="44" r="5" fill="#35c4ab" />
@@ -208,6 +234,7 @@
           </button>
         </div>
       </aside>
+      <div id="nav-scrim" class="nav-scrim" aria-hidden="true" hidden></div>
 
       <div class="main-col">
         <header class="topbar">
@@ -258,7 +285,7 @@
           >
             <div class="screen-head">
               <div>
-                <h2 id="overview-title">Overview</h2>
+                <h1 id="overview-title">Overview</h1>
                 <p id="overview-meta" class="muted"></p>
               </div>
             </div>
@@ -283,7 +310,7 @@
 
               <section class="card" aria-labelledby="tunnel-title">
                 <div class="card-head">
-                  <h3 id="tunnel-title">Tunnel</h3>
+                  <h2 id="tunnel-title">Tunnel</h2>
                   <span id="tunnel-badge" class="badge badge-muted">…</span>
                 </div>
                 <div id="tunnel-url-row" class="url-row" hidden>
@@ -300,7 +327,7 @@
               </section>
 
               <section class="card" aria-labelledby="connect-title">
-                <h3 id="connect-title">Connect an agent</h3>
+                <h2 id="connect-title">Connect an agent</h2>
                 <ol class="steps">
                   <li>
                     In Alia (or any MCP client), open
@@ -332,10 +359,15 @@
 
               <section class="card" aria-labelledby="recent-title">
                 <div class="card-head">
-                  <h3 id="recent-title">Recent activity</h3>
+                  <h2 id="recent-title">Recent activity</h2>
                   <a href="#/audit">View audit log</a>
                 </div>
-                <div class="table-wrap">
+                <div
+                  class="table-wrap"
+                  tabindex="0"
+                  role="region"
+                  aria-label="Recent activity table"
+                >
                   <table class="table">
                     <thead>
                       <tr>
@@ -362,7 +394,7 @@
           >
             <div class="screen-head">
               <div>
-                <h2 id="agents-title">Agents</h2>
+                <h1 id="agents-title">Agents</h1>
                 <p class="muted">
                   Keys let Alia, Claude Code, Codex or a script call this
                   gateway. <strong>Operator</strong> keys can use the tools you
@@ -375,7 +407,7 @@
             </div>
             <div id="agents-body" hidden>
               <section class="card" aria-labelledby="create-key-title">
-                <h3 id="create-key-title">Create key</h3>
+                <h2 id="create-key-title">Create key</h2>
                 <form id="key-create-form" novalidate>
                   <div class="form-grid">
                     <div class="field">
@@ -403,10 +435,21 @@
                       <input id="key-all-tools" type="checkbox" checked />
                       <span>All tools</span>
                     </label>
-                    <div id="key-tools-list" class="check-grid"></div>
-                    <p class="hint">
-                      Untick “All tools” to allow only the tools selected below.
-                    </p>
+                    <p id="key-tools-summary" class="hint"></p>
+                    <div id="key-tools-wrap" class="tools-picker" hidden>
+                      <div class="picker-actions">
+                        <button id="key-tools-select-all" class="btn btn-small" type="button">
+                          Select all
+                        </button>
+                        <button id="key-tools-select-none" class="btn btn-small" type="button">
+                          Select none
+                        </button>
+                      </div>
+                      <div id="key-tools-list" class="check-grid"></div>
+                      <p class="hint">
+                        Untick “All tools” to allow only the tools selected above.
+                      </p>
+                    </div>
                   </fieldset>
                   <button class="btn btn-primary" type="submit">
                     Create key
@@ -415,8 +458,13 @@
               </section>
 
               <section class="card" aria-labelledby="keys-title">
-                <h3 id="keys-title">Keys</h3>
-                <div class="table-wrap">
+                <h2 id="keys-title">Keys</h2>
+                <div
+                  class="table-wrap"
+                  tabindex="0"
+                  role="region"
+                  aria-label="Agent keys"
+                >
                   <table class="table">
                     <thead>
                       <tr>
@@ -432,8 +480,8 @@
                   </table>
                 </div>
                 <p id="keys-empty" class="muted" hidden>
-                  No keys yet. Create one above and add it to your agent or another
-                  agent.
+                  No keys yet. Create one above, then give the token to the
+                  agent or script that needs it.
                 </p>
               </section>
             </div>
@@ -448,7 +496,7 @@
           >
             <div class="screen-head">
               <div>
-                <h2 id="devices-title">Devices</h2>
+                <h1 id="devices-title">Devices</h1>
                 <p class="muted">
                   Phones over ADB and Home Assistant on your own network.
                 </p>
@@ -460,7 +508,7 @@
             <div id="devices-body" hidden>
               <section class="card" aria-labelledby="adb-title">
                 <div class="card-head">
-                  <h3 id="adb-title">Android devices (ADB)</h3>
+                  <h2 id="adb-title">Android devices (ADB)</h2>
                   <button id="scan-btn" class="btn btn-small" type="button">
                     Scan for devices
                   </button>
@@ -471,7 +519,7 @@
                 </p>
                 <div id="adb-list" class="device-grid"></div>
                 <div id="scan-results" class="scan-results" hidden>
-                  <h4 class="subhead">Found on this network path</h4>
+                  <h3 class="subhead">Found on this network path</h3>
                   <div id="scan-list"></div>
                   <p id="scan-empty" class="muted" hidden>
                     No devices responded. Check that wireless debugging is on
@@ -481,7 +529,7 @@
 
                 <div class="form-two-col">
                   <form id="adb-add-form" novalidate class="subform">
-                    <h4 class="subhead">Add device</h4>
+                    <h3 class="subhead">Add device</h3>
                     <div class="field">
                       <label for="adb-name">Name</label>
                       <input
@@ -523,7 +571,7 @@
                   </form>
 
                   <form id="adb-pair-form" novalidate class="subform">
-                    <h4 class="subhead">Pair device</h4>
+                    <h3 class="subhead">Pair device</h3>
                     <p class="hint">
                       On the phone: Settings → System → Developer options →
                       Wireless debugging → Pair device with pairing code.
@@ -596,7 +644,7 @@
 
               <section class="card" aria-labelledby="ha-title">
                 <div class="card-head">
-                  <h3 id="ha-title">Home Assistant</h3>
+                  <h2 id="ha-title">Home Assistant</h2>
                   <span id="ha-badge" class="badge badge-muted">…</span>
                 </div>
                 <p id="ha-status" class="muted"></p>
@@ -652,7 +700,7 @@
           >
             <div class="screen-head">
               <div>
-                <h2 id="tools-title">Tools</h2>
+                <h1 id="tools-title">Tools</h1>
                 <p class="muted">
                   Every tool is enabled unless you turn it off here. Write tools
                   can change things on your network — keys still control who may
@@ -663,9 +711,25 @@
             <div id="tools-loading" class="loading" role="status">Loading…</div>
             <div id="tools-body" hidden>
               <section class="card" aria-labelledby="tools-list-title">
-                <h3 id="tools-list-title" class="sr-only">Available tools</h3>
+                <h2 id="tools-list-title" class="sr-only">Available tools</h2>
+                <div class="list-toolbar">
+                  <div class="field grow">
+                    <label for="tools-filter" class="sr-only">Filter tools</label>
+                    <input
+                      id="tools-filter"
+                      type="search"
+                      placeholder="Filter by name or description"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <p id="tools-count" class="muted list-count"></p>
+                </div>
                 <div id="tools-list" class="tools-list"></div>
                 <p id="tools-empty" class="muted" hidden>No tools.</p>
+                <p id="tools-no-match" class="muted" hidden>
+                  No tools match that filter.
+                </p>
               </section>
             </div>
           </section>
@@ -679,7 +743,7 @@
           >
             <div class="screen-head">
               <div>
-                <h2 id="audit-title">Audit log</h2>
+                <h1 id="audit-title">Audit log</h1>
                 <p class="muted">
                   Every tool call through this gateway. Updates live as calls
                   happen.
@@ -695,7 +759,7 @@
             </div>
 
             <section class="card" aria-labelledby="audit-filters-title">
-              <h3 id="audit-filters-title" class="sr-only">Filters</h3>
+              <h2 id="audit-filters-title" class="sr-only">Filters</h2>
               <form id="audit-filter-form" class="filter-form" novalidate>
                 <div class="field">
                   <label for="audit-filter-tool">Tool name</label>
@@ -704,7 +768,9 @@
                     type="text"
                     placeholder="adb_status"
                     autocomplete="off"
+                    list="audit-tool-options"
                   />
+                  <datalist id="audit-tool-options"></datalist>
                 </div>
                 <div class="field">
                   <label for="audit-filter-via">Via</label>
@@ -730,8 +796,16 @@
               <div id="audit-loading" class="loading" role="status">
                 Loading…
               </div>
-              <div class="table-wrap" id="audit-table-wrap" hidden>
+              <div
+                class="table-wrap"
+                id="audit-table-wrap"
+                tabindex="0"
+                role="region"
+                aria-label="Audit entries"
+                hidden
+              >
                 <table class="table">
+                  <caption class="sr-only">Every tool call, newest first</caption>
                   <thead>
                     <tr>
                       <th scope="col">Time</th>
@@ -747,8 +821,17 @@
                   <tbody id="audit-body"></tbody>
                 </table>
               </div>
+              <div id="audit-pager" class="audit-pager" hidden>
+                <button id="audit-prev" class="btn btn-small" type="button">
+                  Previous
+                </button>
+                <span id="audit-page-info" class="muted" aria-live="polite"></span>
+                <button id="audit-next" class="btn btn-small" type="button">
+                  Next
+                </button>
+              </div>
               <p id="audit-empty" class="muted" hidden>
-                No audit entries match.
+                No audit entries match these filters.
               </p>
             </section>
           </section>
@@ -762,7 +845,7 @@
           >
             <div class="screen-head">
               <div>
-                <h2 id="settings-title">Settings</h2>
+                <h1 id="settings-title">Settings</h1>
                 <p class="muted">
                   Listeners, tunnel and logging for this gateway.
                 </p>
@@ -773,12 +856,17 @@
             </div>
             <div id="settings-body" hidden>
               <section class="card" aria-labelledby="general-title">
-                <h3 id="general-title">General</h3>
+                <h2 id="general-title">General</h2>
                 <form id="settings-form" novalidate>
                   <div class="form-grid form-grid-3">
                     <div class="field">
                       <label for="settings-bind">Bind address</label>
                       <input id="settings-bind" type="text" />
+                      <p class="hint">
+                        <code class="mono">127.0.0.1</code> keeps the dashboard on
+                        this machine. <code class="mono">0.0.0.0</code> serves it
+                        on your LAN.
+                      </p>
                     </div>
                     <div class="field">
                       <label for="settings-port">Dashboard port</label>
@@ -808,7 +896,10 @@
                         min="1"
                         max="65535"
                       />
-                      <p class="hint">Loopback listener OpenTunnel reaches.</p>
+                      <p class="hint">
+                        Local MCP listener the tunnel forwards to. It is separate
+                        from the dashboard port.
+                      </p>
                     </div>
                     <div class="field">
                       <label for="settings-tunnel-route">Tunnel route</label>
@@ -827,6 +918,11 @@
                         type="url"
                         placeholder="Optional — your own reverse proxy"
                       />
+                      <p class="hint">
+                        Base URL of your own reverse proxy when OpenTunnel is
+                        off. Agents connect to
+                        <code class="mono">&lt;url&gt;/mcp</code>.
+                      </p>
                     </div>
                   </div>
                   <label
@@ -836,10 +932,15 @@
                     <input id="settings-tunnel-enabled" type="checkbox" />
                     <span>Enable OpenTunnel</span>
                   </label>
+                  <p class="hint">
+                    Publishes a key-authenticated MCP URL through opentunnel.xyz.
+                    The dashboard, setup and sign-in pages stay off the tunnel,
+                    and every key and tool grant still applies.
+                  </p>
                   <p id="restart-note" class="note-warn" role="status" hidden>
-                    Restart required — changing the bind address, ports or
-                    tunnel route takes effect after you restart the gateway
-                    process.
+                    Restart required — changing the bind address, ports,
+                    tunnel route or log level takes effect after you restart
+                    the gateway process.
                   </p>
                   <button class="btn btn-primary" type="submit">
                     Save settings
@@ -849,7 +950,7 @@
 
               <section class="card" aria-labelledby="remote-desktop-title">
                 <div class="card-head">
-                  <h3 id="remote-desktop-title">Remote desktops</h3>
+                  <h2 id="remote-desktop-title">Remote desktops</h2>
                   <button id="desktop-refresh" class="btn btn-small" type="button">Refresh desktops</button>
                 </div>
                 <p class="muted">Pair a workstation, then add its device ID and tool grants in Home access. The workstation user starts each share locally.</p>
@@ -865,7 +966,7 @@
               </section>
 
               <section class="card" aria-labelledby="home-access-title">
-                <h3 id="home-access-title">Home access</h3>
+                <h2 id="home-access-title">Home access</h2>
                 <p class="muted">
                   Name devices and rooms, then grant each agent key access to
                   specific tools and targets. A key with “All tools” still needs these grants.
@@ -884,7 +985,7 @@
               </section>
 
               <section class="card" aria-labelledby="ssh-access-title">
-                <h3 id="ssh-access-title">SSH access</h3>
+                <h2 id="ssh-access-title">SSH access</h2>
                 <p class="muted">
                   Configure private servers with pinned host keys, separate login profiles, and
                   approved actions. Agents call those actions over the OpenTunnel MCP URL.
@@ -927,7 +1028,7 @@
 
               <section class="card" aria-labelledby="workspace-requests-title">
                 <div class="card-head">
-                  <h3 id="workspace-requests-title">Workspace requests</h3>
+                  <h2 id="workspace-requests-title">Workspace requests</h2>
                   <button
                     id="workspace-refresh-btn"
                     class="btn btn-small"
@@ -952,12 +1053,18 @@
 
               <section class="card" aria-labelledby="tunnel-card-title">
                 <div class="card-head">
-                  <h3 id="tunnel-card-title">Tunnel</h3>
+                  <h2 id="tunnel-card-title">Tunnel</h2>
                   <span id="settings-tunnel-badge" class="badge badge-muted"
                     >…</span
                   >
                 </div>
                 <p id="settings-tunnel-detail" class="muted"></p>
+                <p class="hint">
+                  Turning the tunnel on asks OpenTunnel for a public HTTPS
+                  address and forwards it only to the local MCP listener.
+                  Dashboard pages, setup and sign-in are never published. Turn
+                  it off to remove the public address immediately.
+                </p>
                 <div id="settings-tunnel-url-row" class="url-row" hidden>
                   <code id="settings-tunnel-url" class="mono url-text"></code>
                   <button
@@ -982,8 +1089,16 @@
               </section>
 
               <section class="card" aria-labelledby="password-title">
-                <h3 id="password-title">Change password</h3>
+                <h2 id="password-title">Change password</h2>
                 <form id="password-form" novalidate>
+                  <input
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    class="sr-only"
+                    tabindex="-1"
+                    aria-hidden="true"
+                  />
                   <div class="form-grid form-grid-3">
                     <div class="field">
                       <label for="pw-current">Current password</label>
@@ -1020,7 +1135,7 @@
               </section>
 
               <section class="card" aria-labelledby="session-title">
-                <h3 id="session-title">Session</h3>
+                <h2 id="session-title">Session</h2>
                 <p class="muted">End this browser session.</p>
                 <button id="logout-btn-settings" class="btn" type="button">
                   Log out
@@ -1068,7 +1183,18 @@
             <input id="edit-key-all" type="checkbox" />
             <span>All tools</span>
           </label>
-          <div id="edit-key-tools" class="check-grid"></div>
+          <p id="edit-key-tools-summary" class="hint"></p>
+          <div id="edit-key-tools-wrap" class="tools-picker" hidden>
+            <div class="picker-actions">
+              <button id="edit-key-tools-select-all" class="btn btn-small" type="button">
+                Select all
+              </button>
+              <button id="edit-key-tools-select-none" class="btn btn-small" type="button">
+                Select none
+              </button>
+            </div>
+            <div id="edit-key-tools" class="check-grid"></div>
+          </div>
         </fieldset>
         <div class="dialog-actions">
           <button id="key-dialog-cancel" class="btn btn-ghost" type="button">

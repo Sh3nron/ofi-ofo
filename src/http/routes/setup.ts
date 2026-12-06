@@ -70,7 +70,7 @@ export const setupRoutes: Route[] = [
       const token = typeof body.token === "string" ? body.token : ""
       const expected = state.setupToken?.token ?? ""
       if (!expected || !sameSecret(token, expected)) {
-        return fail("invalid setup token", 400)
+        return fail("Invalid setup token.", 400)
       }
       const username = body.username
       if (!isValidUsername(username)) {

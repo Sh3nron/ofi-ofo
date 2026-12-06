@@ -8,7 +8,7 @@ export type SettingsPatch = Partial<GatewaySettings>
 export type ParseSettingsPatchResult =
   { patch: SettingsPatch; restartRequired: boolean } | { error: string }
 
-const RESTART_KEYS = ["bind", "port", "tunnelPort", "tunnelRoute"] as const
+const RESTART_KEYS = ["bind", "port", "tunnelPort", "tunnelRoute", "logLevel"] as const
 const LOG_LEVELS = ["debug", "info", "warn", "error"] as const
 const TUNNEL_ROUTE_RE = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/
 

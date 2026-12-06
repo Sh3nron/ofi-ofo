@@ -63,7 +63,7 @@ describe("parseSettingsPatch", () => {
     )
     expect(result).toEqual({
       patch: { logLevel: "debug" },
-      restartRequired: false,
+      restartRequired: true,
     })
   })
 
@@ -124,7 +124,7 @@ describe("parseSettingsPatch", () => {
     })
     expect(parseSettingsPatch({ logLevel: "warn" }, knownTools)).toEqual({
       patch: { logLevel: "warn" },
-      restartRequired: false,
+      restartRequired: true,
     })
   })
 
@@ -189,6 +189,9 @@ describe("parseSettingsPatch", () => {
     ).toMatchObject({ restartRequired: false })
     expect(
       parseSettingsPatch({ logLevel: "debug" }, knownTools, current)
+    ).toMatchObject({ restartRequired: true })
+    expect(
+      parseSettingsPatch({ logLevel: "info" }, knownTools, current)
     ).toMatchObject({ restartRequired: false })
   })
 })
